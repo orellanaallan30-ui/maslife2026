@@ -25,6 +25,11 @@ export const SERIF = { fontFamily: "var(--t-titulos, 'Fraunces'), Georgia, serif
 
 // Ajustes globales del diseño, limitados a la tienda (bordes, márgenes y ancho).
 const ESTILOS_TEMA = `
+@keyframes tienda-cinta { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.t-cinta { animation: tienda-cinta 28s linear infinite; }
+@media (hover: hover) { .t-cinta-caja:hover .t-cinta { animation-play-state: paused; } }
+.t-cinta span { color: inherit; }
+@media (prefers-reduced-motion: reduce) { .t-cinta { animation: none; } }
 .tienda-raiz[data-radio=suave] .rounded-3xl { border-radius: 1rem; }
 .tienda-raiz[data-radio=recto] .rounded-3xl, .tienda-raiz[data-radio=recto] .rounded-2xl { border-radius: .375rem; }
 .tienda-raiz[data-radio=recto] .rounded-full:not(.material-icons-round) { border-radius: .5rem; }
@@ -73,6 +78,7 @@ function useTextoEnvio(): string {
   if (regiones.length >= 16 && regiones.every(r => Number(r.envio) === 0)) return 'Envío gratis a todo Chile';
   if (regiones.length === 1 && Number(regiones[0].envio) === 0) return `Envío gratis en la Región de ${titulo(regiones[0].nombre)}`;
   if (regiones.length > 0 && regiones.every(r => Number(r.envio) === 0)) return 'Envío gratis a domicilio';
+  if (regiones.length === 0) return 'Envío gratis a todo Chile'; // aún sin datos: tarifas actuales $0 en las 16 regiones
   return 'Despacho a domicilio';
 }
 
@@ -253,8 +259,20 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
           </span>
         </div>
       )}
-      <div className="flex items-center justify-center gap-2 px-4 py-2 text-center text-sm font-extrabold text-white" style={{ background: C.naranja }}>
-        <span aria-hidden="true" className="material-icons-round text-lg">local_shipping</span> {textoEnvio}
+      {/* Cinta superior en movimiento (dos copias iguales para que el giro no tenga cortes). */}
+      <div className="t-cinta-caja shrink-0 overflow-hidden py-2 text-sm font-extrabold uppercase tracking-wide text-white" style={{ background: C.naranja }} role="note" aria-label={textoEnvio}>
+        <div className="t-cinta flex w-max">
+          {[0, 1].map(copia => (
+            <div key={copia} className="flex shrink-0 items-center" aria-hidden={copia === 1}>
+              {Array.from({ length: 4 }).flatMap((_, k) => [
+                <span key={`e${k}`} className="px-6">{textoEnvio}</span>,
+                <span key={`s${k}`} aria-hidden="true" className="opacity-70">✦</span>,
+                <span key={`o${k}`} className="px-6">Productos originales</span>,
+                <span key={`t${k}`} aria-hidden="true" className="opacity-70">✦</span>,
+              ])}
+            </div>
+          ))}
+        </div>
       </div>
 
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
