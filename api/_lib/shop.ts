@@ -550,9 +550,14 @@ export async function importarProducto(input: any): Promise<Result<{ id: string;
   return { ok: true, data: { id: data.id, sku: data.sku } };
 }
 
-/** URL pública de una foto subida al bucket de la tienda (no se aceptan URLs externas). */
+/** Fotos de productos publicadas con el sitio (public/tienda/productos). */
+const FOTO_DEL_SITIO = /^https:\/\/www\.clinicamaslife\.cl\/tienda\/productos\/[a-z0-9-]+\.(webp|jpg|png)$/;
+
+/** URL de una foto propia: subida al bucket de la tienda o publicada con el sitio (no se aceptan URLs externas). */
 const esFotoPropia = (u: unknown): u is string =>
-  typeof u === 'string' && u.startsWith(`${(process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')}/storage/v1/object/public/shop-images/`);
+  typeof u === 'string' && (
+    u.startsWith(`${(process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')}/storage/v1/object/public/shop-images/`)
+    || FOTO_DEL_SITIO.test(u));
 
 /** Crea un producto con stock propio (Rodrigo despacha). Nace como borrador. */
 export async function crearProductoPropio(input: any): Promise<Result<{ id: string; sku: string }>> {

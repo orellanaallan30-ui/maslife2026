@@ -212,6 +212,16 @@ describe('stock propio', () => {
     expect(p).not.toHaveProperty('dropi_product_id');
   });
 
+  it('acepta fotos publicadas con el sitio, pero no otras rutas del dominio', async () => {
+    const SITIO = 'https://www.clinicamaslife.cl/tienda/productos/omega3-premium-1.webp';
+    const r = await shop.crearProductoPropio({
+      nombre: 'Omega 3', categoria: 'suplementos', costo: 8000, stock: 2,
+      imagenes: [SITIO, 'https://www.clinicamaslife.cl/otra/x.webp', 'https://clinicamaslife.cl.malo.example/tienda/productos/a.webp'],
+    });
+    expect(r.ok).toBe(true);
+    expect(db.tables.shop_products.find(x => x.nombre === 'Omega 3')?.imagenes).toEqual([SITIO]);
+  });
+
   it('valida costo y stock', async () => {
     expect((await shop.crearProductoPropio({ nombre: 'X1', categoria: 'suplementos', costo: 0, stock: 1 })).ok).toBe(false);
     expect((await shop.crearProductoPropio({ nombre: 'X1', categoria: 'suplementos', costo: 1000, stock: -1 })).ok).toBe(false);
