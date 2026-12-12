@@ -1,9 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { ImportarShopify } from './ImportarShopify';
-import { EditorTienda } from './tienda/EditorTienda';
 import { imprimirPedido } from './tienda/imprimirPedido';
-import { CotizadorEnvios } from './tienda/CotizadorEnvios';
+// Las secciones pesadas se cargan solo al abrirlas: el panel abre más rápido en el celular.
+const EditorTienda = React.lazy(() => import('./tienda/EditorTienda').then(m => ({ default: m.EditorTienda })));
+const CotizadorEnvios = React.lazy(() => import('./tienda/CotizadorEnvios').then(m => ({ default: m.CotizadorEnvios })));
+const Rentabilidad = React.lazy(() => import('./tienda/Rentabilidad').then(m => ({ default: m.Rentabilidad })));
+const Cargando = () => (
+  <div className="space-y-3" aria-busy="true" aria-label="Cargando">
+    {[0, 1].map(i => <div key={i} className="h-40 animate-pulse rounded-3xl bg-slate-100" />)}
+  </div>
+);
 
 // Dropi queda pausado: la tienda trabaja con productos propios. Se reactiva con true.
 const DROPI_ACTIVO = false;
@@ -29,11 +36,12 @@ const input = 'rounded-xl border-2 border-slate-200 px-3 py-2 text-sm outline-no
 const boton = 'rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest disabled:opacity-50';
 const TRANSPORTISTAS = ['Blue Express', 'Starken', 'Chilexpress', 'Correos de Chile', 'Urbano', 'Otro'];
 const PROPIO_VACIO = { nombre: '', categoria: 'suplementos', costo: '', stock: '', precio_manual: '', resolucion_sanitaria: '', descripcion: '', consumible: true, imagenes: [] as string[] };
-type Seccion = 'resumen' | 'pedidos' | 'productos' | 'envios' | 'apariencia' | 'ajustes';
+type Seccion = 'resumen' | 'pedidos' | 'productos' | 'rentabilidad' | 'envios' | 'apariencia' | 'ajustes';
 const SECCIONES: Array<{ id: Seccion; label: string; icono: string }> = [
   { id: 'resumen', label: 'Resumen', icono: 'dashboard' },
   { id: 'pedidos', label: 'Pedidos', icono: 'receipt_long' },
   { id: 'productos', label: 'Productos', icono: 'inventory_2' },
+  { id: 'rentabilidad', label: 'Rentabilidad', icono: 'insights' },
   { id: 'envios', label: 'Envíos', icono: 'local_shipping' },
   { id: 'apariencia', label: 'Apariencia', icono: 'palette' },
   { id: 'ajustes', label: 'Ajustes', icono: 'tune' },
@@ -111,7 +119,12 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
 
   const editar = async (id: string, cambios: object, aprobar = false, mensaje = 'Producto actualizado.') => {
     setOcupado(id);
-    try { await llamar('POST', { id, cambios, aprobar }, 'shop-product'); ok(mensaje); await cargar(); } catch (e) { fallo(e); }
+    try {
+      // Actualiza solo ese producto en pantalla: sin volver a descargar todo el panel.
+      const j = await llamar('POST', { id, cambios, aprobar }, 'shop-product');
+      setDatos((d: any) => ({ ...d, productos: d.productos.map((p: any) => (p.id === id ? { ...p, ...j.producto } : p)) }));
+      ok(mensaje);
+    } catch (e) { fallo(e); }
     setOcupado('');
   };
 
@@ -180,7 +193,7 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
       )}
 
       {/* Sub-pestañas de la tienda (se desplazan en móvil) */}
-      <nav className="-mx-1 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1" aria-label="Secciones de la tienda">
+      <nav className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100/95 p-1 shadow-sm backdrop-blur" aria-label="Secciones de la tienda">
         {SECCIONES.map(t => (
           <button key={t.id} onClick={() => setSeccion(t.id)} aria-current={seccion === t.id ? 'page' : undefined}
             className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest ${seccion === t.id ? 'bg-white text-slate-900 shadow' : 'text-slate-500'}`}>
@@ -219,12 +232,18 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
         </section>
       )}
 
-      {seccion === 'envios' && (
-        <CotizadorEnvios datos={datos} llamar={llamar} alGuardar={cargar} editar={editar}
-          avisar={(tipo, texto) => setAviso({ tipo, texto })} />
-      )}
-
-      {seccion === 'apariencia' && <EditorTienda adminFetch={adminFetch} inicial={datos.ajustes.contenido} alGuardar={cargar} />}
+      <Suspense fallback={<Cargando />}>
+        {seccion === 'rentabilidad' && (
+          <Rentabilidad datos={datos} llamar={llamar} editar={editar} recargar={cargar}
+            alCambiarAjustes={c => setDatos((d: any) => ({ ...d, ajustes: { ...d.ajustes, ...c } }))}
+            avisar={(tipo, texto) => setAviso({ tipo, texto })} />
+        )}
+        {seccion === 'envios' && (
+          <CotizadorEnvios datos={datos} llamar={llamar} alGuardar={cargar} editar={editar}
+            avisar={(tipo, texto) => setAviso({ tipo, texto })} />
+        )}
+        {seccion === 'apariencia' && <EditorTienda adminFetch={adminFetch} inicial={datos.ajustes.contenido} alGuardar={cargar} />}
+      </Suspense>
 
       {seccion === 'ajustes' && (
       <section className={caja}>

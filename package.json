@@ -4,13 +4,16 @@
   "version": "1.0.0",
   "description": "Wrapper root package for Vercel deployment - actual project is in maslife2026/",
   "devDependencies": {
-    "@vercel/node": "^3.2.23",
-    "@supabase/supabase-js": "^2.39.0"
+    "@supabase/supabase-js": "^2.39.0",
+    "@vercel/node": "^3.2.23"
   },
   "scripts": {
     "install": "npm install --ignore-scripts && cd maslife2026 && npm install",
     "build": "cd maslife2026 && npm run build",
     "dev": "cd maslife2026 && npm run dev",
     "preview": "cd maslife2026 && npm run preview"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
   }
 }

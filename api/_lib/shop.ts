@@ -23,6 +23,8 @@ import {
 import { REGIONES_DROPI, LOCALIDADES_DROPI } from './dropiPlaces';
 import { internalKey, INTERNAL_HEADER } from './auth';
 import { limpiarTarifasEnvio, leerTarifasEnvio, type TarifasEnvio } from './envioCotizador';
+import { costoDesdeFactura } from './rentabilidad';
+import { leerFactura, asesorRentabilidad } from './shopIA';
 
 const supabase = createClient(
   process.env.VITE_SUPABASE_URL!,
@@ -43,7 +45,7 @@ const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 interface SettingsRow {
   margen: number | string; comision_pct: number | string; umbral_stock: number; retencion_min: number;
   envio_dropi_activo: boolean; tarifas_region: Record<string, number> | null; tienda_activa: boolean; contra_entrega: boolean;
-  tarifas_envio?: unknown;
+  tarifas_envio?: unknown; afecto_iva?: boolean;
 }
 
 /** Textos editables de la portada (editor con vista previa del panel). Texto plano. */
@@ -173,10 +175,10 @@ export function precioDe(costo: number, envio: number, precioManual: number | nu
   return calcularPrecioVenta(costo, envio, s);
 }
 
-export async function leerAjustes(): Promise<ShopSettings & { tiendaActiva: boolean; contenido: ContenidoTienda; tarifasEnvio: TarifasEnvio }> {
+export async function leerAjustes(): Promise<ShopSettings & { tiendaActiva: boolean; contenido: ContenidoTienda; tarifasEnvio: TarifasEnvio; afectoIva: boolean }> {
   const { data } = await supabase.from('shop_settings').select('*').eq('id', true).maybeSingle();
   const r = data as SettingsRow | null;
-  if (!r) return { ...SETTINGS_POR_DEFECTO, tiendaActiva: false, contenido: limpiarContenido({}), tarifasEnvio: leerTarifasEnvio({}) };
+  if (!r) return { ...SETTINGS_POR_DEFECTO, tiendaActiva: false, contenido: limpiarContenido({}), tarifasEnvio: leerTarifasEnvio({}), afectoIva: true };
   return {
     margen: Number(r.margen),
     comisionPct: Number(r.comision_pct),
@@ -187,6 +189,7 @@ export async function leerAjustes(): Promise<ShopSettings & { tiendaActiva: bool
     tiendaActiva: r.tienda_activa,
     contenido: limpiarContenido((r as any).contenido),
     tarifasEnvio: leerTarifasEnvio(r.tarifas_envio),
+    afectoIva: r.afecto_iva !== false,
   };
 }
 
@@ -737,6 +740,7 @@ export async function guardarAjustes(c: any): Promise<Result<{ actualizados: num
   if (c?.retencionMin !== undefined) patch.retencion_min = Math.round(n(c.retencionMin));
   if (c?.envioDropiActivo !== undefined) patch.envio_dropi_activo = c.envioDropiActivo === true;
   if (c?.tiendaActiva !== undefined) patch.tienda_activa = c.tiendaActiva === true;
+  if (c?.afectoIva !== undefined) patch.afecto_iva = c.afectoIva === true;
   if (c?.contenido !== undefined) patch.contenido = limpiarContenido(c.contenido);
   if (c?.tarifasRegion !== undefined) {
     const t: Record<string, number> = {};
@@ -851,6 +855,59 @@ export async function handleShopPublic(req: VercelRequest, res: VercelResponse):
 export const esLecturaTienda = (q: unknown): boolean => q === 'catalog' || q === 'product' || q === 'feed';
 
 /**
+ * Guarda las líneas de una factura o lista de precios (ya revisadas en el panel) en el historial
+ * de costos y actualiza el costo de los productos propios a los que Rodrigo las asignó.
+ * El costo se recalcula aquí según el IVA (el cliente no lo decide). El precio de venta no cambia:
+ * si un producto usaba la fórmula, su precio actual queda fijo.
+ */
+export async function guardarCostos(b: any): Promise<Result<{ guardadas: number; actualizados: number }>> {
+  const lineas: any[] = Array.isArray(b?.lineas) ? b.lineas.slice(0, 100) : [];
+  if (!lineas.length) return { ok: false, code: 400, error: 'No hay líneas para guardar' };
+  const s = await leerAjustes();
+  const precioConIva = b?.preciosConIva === true;
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(b?.fecha || '')) ? String(b.fecha) : null;
+  const proveedor = String(b?.proveedor || '').slice(0, 120);
+  const documento = String(b?.documento || '').slice(0, 120);
+
+  const ids = [...new Set(lineas.map(l => String(l?.productId || '')).filter(id => UUID_RE.test(id)))];
+  const { data: prods } = ids.length
+    ? await supabase.from('shop_products').select('id, origen, precio_venta, precio_manual').in('id', ids)
+    : { data: [] as any[] };
+  const porId = new Map((prods || []).map((p: any) => [p.id, p]));
+
+  const filas: any[] = [];
+  const nuevoCosto = new Map<string, number>();
+  for (const l of lineas) {
+    const precio = Math.round(Number(l?.precioUnitario));
+    const cantidad = Number(l?.cantidad);
+    const descripcion = String(l?.descripcion || '').trim().slice(0, 200);
+    if (!descripcion || !(precio > 0 && precio <= 10_000_000) || !(cantidad > 0 && cantidad <= 100_000)) {
+      return { ok: false, code: 400, error: `Línea inválida: ${descripcion || 'sin descripción'}` };
+    }
+    const c = costoDesdeFactura(precio, precioConIva, s.afectoIva);
+    const prod = porId.get(String(l?.productId || ''));
+    filas.push({ product_id: prod?.id ?? null, proveedor, documento, fecha, descripcion, cantidad, costo_unitario_neto: c.neto, costo_unitario_bruto: c.bruto });
+    if (prod && prod.origen === 'propio') nuevoCosto.set(prod.id, c.aGuardar);
+  }
+  const { error } = await supabase.from('shop_costos').insert(filas);
+  if (error) { console.error('[shop] historial de costos:', error.message); return { ok: false, code: 500, error: 'No se pudo guardar el historial de costos' }; }
+
+  let actualizados = 0;
+  for (const [id, costo] of nuevoCosto) {
+    const p: any = porId.get(id);
+    const { error: e } = await supabase.from('shop_products')
+      .update({ costo, precio_manual: p.precio_manual ?? p.precio_venta, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (e) console.error('[shop] no se pudo actualizar el costo', id, e.message);
+    else actualizados++;
+  }
+  if (actualizados < nuevoCosto.size) {
+    return { ok: false, code: 500, error: `Historial guardado, pero ${nuevoCosto.size - actualizados} costo(s) no se actualizaron. Intenta de nuevo.` };
+  }
+  return { ok: true, data: { guardadas: filas.length, actualizados } };
+}
+
+/**
  * Lecturas públicas por GET, cacheadas en el borde de Vercel: el catálogo y la ficha
  * responden desde la CDN en milisegundos. Nunca incluyen costos ni datos de clientes.
  */
@@ -879,12 +936,14 @@ export async function handleShopAdmin(req: VercelRequest, res: VercelResponse): 
   const body = req.body || {};
   let r: Result<any>;
   if (req.method === 'GET' && action === 'shop-admin') {
-    const [ajustes, productos, pedidos] = await Promise.all([
+    const [ajustes, productos, pedidos, costos] = await Promise.all([
       leerAjustes(),
       supabase.from('shop_products').select('*').order('created_at', { ascending: false }),
       supabase.from('orders')
         .select('id, created_at, status, amount, envio_monto, buyer_name, buyer_email, region, comuna, direccion, customer_id, paid_at, despacho_estado, transportista, tracking, url_seguimiento, es_prueba')
         .eq('tipo', 'tienda').order('created_at', { ascending: false }).limit(100),
+      supabase.from('shop_costos').select('id, created_at, product_id, proveedor, documento, fecha, descripcion, cantidad, costo_unitario_neto, costo_unitario_bruto')
+        .order('created_at', { ascending: false }).limit(60),
     ]);
     const lista = pedidos.data || [];
     const ids = lista.map((o: any) => o.id);
@@ -898,7 +957,7 @@ export async function handleShopAdmin(req: VercelRequest, res: VercelResponse): 
       ...o, telefono: tel.get(o.customer_id) || null,
       items: (items.data || []).filter((i: any) => i.order_id === o.id),
     }));
-    r = { ok: true, data: { ajustes, productos: productos.data || [], pedidos: conItems, regiones: REGIONES_DROPI } };
+    r = { ok: true, data: { ajustes, productos: productos.data || [], pedidos: conItems, regiones: REGIONES_DROPI, costos: costos.data || [] } };
   } else if (req.method === 'GET' && action === 'shop-preview') {
     // Vista previa privada: nunca debe quedar en una caché compartida.
     res.setHeader('Cache-Control', 'no-store');
@@ -923,6 +982,13 @@ export async function handleShopAdmin(req: VercelRequest, res: VercelResponse): 
     r = await urlSubidaFoto(body.tipo);
   } else if (req.method === 'POST' && action === 'shop-shipped') {
     r = await marcarEnviado(body);
+  } else if (req.method === 'POST' && action === 'shop-invoice-read') {
+    const { data: prods } = await supabase.from('shop_products').select('sku, nombre').neq('estado', 'pausado');
+    r = await leerFactura(body.archivo, body.tipo, (prods || []) as Array<{ sku: string; nombre: string }>);
+  } else if (req.method === 'POST' && action === 'shop-costs-save') {
+    r = await guardarCostos(body);
+  } else if (req.method === 'POST' && action === 'shop-profit-advice') {
+    r = await asesorRentabilidad(body.contexto);
   } else {
     r = { ok: false, code: 400, error: 'Acción desconocida' };
   }

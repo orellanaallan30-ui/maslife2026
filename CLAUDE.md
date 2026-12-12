@@ -262,6 +262,16 @@ Cada tema va en su propia sesión, etiquetada, para no mezclar contexto:
 | Plataforma | `plataforma` | `maslife-dev` | Código, bugs, funciones, despliegues |
 | Marketing | `marketing` | `meta-ads` | Campañas de Meta Ads, métricas, ROAS de WhatsApp |
 | Postulaciones | `postulaciones` | `postulaciones` | Concursos, fondos, pitch |
+| Tienda | `tienda` | `tienda` | Costos del proveedor, márgenes, precios, envío gratis y promociones |
+
+### Tienda: rentabilidad y envíos (panel admin → Tienda)
+- Pestañas **Rentabilidad** (`components/tienda/Rentabilidad.tsx`) y **Envíos** (`CotizadorEnvios.tsx`).
+- Fórmulas puras con tests: `api/_lib/rentabilidad.ts` y `api/_lib/envioCotizador.ts`.
+- IA (`api/_lib/shopIA.ts`, usa `ANTHROPIC_API_KEY`): `shop-invoice-read` lee facturas y
+  `shop-profit-advice` da el consejo. Ambas son acciones de `/api/admin-auth`.
+- `shop-costs-save` guarda en `shop_costos` y actualiza `costo` calculado en el servidor.
+  Siempre congela el precio con `precio_manual ?? precio_venta`: cargar un costo nunca cambia el
+  precio público, que solo cambia con "Usar".
 
 Todas las sesiones llevan además la etiqueta `maslife`. Las piezas gráficas de anuncios las diseña el usuario; Claude las sube y configura.
 

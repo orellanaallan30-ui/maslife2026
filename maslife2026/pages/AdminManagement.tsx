@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ProfessionalProfile, SubscriptionStatus } from '../types';
 import { useClinic } from '../ClinicContext';
 import { supabase } from '../supabaseClient';
-import { TiendaAdmin } from '../components/TiendaAdmin';
+// La tienda se carga solo al abrir su pestaña.
+const TiendaAdmin = React.lazy(() => import('../components/TiendaAdmin').then(m => ({ default: m.TiendaAdmin })));
 
 type AdminTab = 'pending' | 'professionals' | 'config' | 'charlas' | 'finance' | 'support' | 'messages' | 'health' | 'programas' | 'tienda';
 
@@ -858,7 +859,11 @@ const AdminManagement: React.FC = () => {
         )}
 
         {/* ── TAB: Tienda (Dropi) ── */}
-        {activeTab === 'tienda' && <TiendaAdmin adminFetch={adminFetch} />}
+        {activeTab === 'tienda' && (
+          <React.Suspense fallback={<div className="h-40 animate-pulse rounded-3xl bg-slate-100" aria-busy="true" />}>
+            <TiendaAdmin adminFetch={adminFetch} />
+          </React.Suspense>
+        )}
 
         {/* ── TAB: Programas digitales (PDF en el almacén privado) ── */}
         {activeTab === 'programas' && (
