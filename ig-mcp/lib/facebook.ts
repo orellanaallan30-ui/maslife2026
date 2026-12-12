@@ -1,4 +1,8 @@
-import { gget, gpost, pageId } from "./graph";
+import { gget as rawGet, gpost as rawPost, pageId } from "./graph";
+
+// Todas las llamadas de Facebook van con el token de la página.
+const gget = (path: string, params: Record<string, any> = {}) => rawGet(path, params, { asPage: true });
+const gpost = (path: string, params: Record<string, any> = {}) => rawPost(path, params, { asPage: true });
 
 // Herramientas de la página de Facebook "Clínica mas Life". Usan el mismo token
 // de página (IG_ACCESS_TOKEN) que Instagram. Permisos que necesita ese token:

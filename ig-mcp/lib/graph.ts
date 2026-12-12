@@ -77,21 +77,40 @@ async function handle(res: Response) {
   return sanitize(data) as any;
 }
 
-export async function gget(path: string, params: Params = {}) {
+// Token de la página de Facebook. Si IG_ACCESS_TOKEN es de usuario o de usuario
+// del sistema, se pide a Meta el token de la página con él; si ya es de página,
+// Meta no devuelve access_token y se usa tal cual. Se guarda en memoria 1 hora.
+let pageTokenCache: { value: string; at: number } | null = null;
+
+async function pageToken(): Promise<string> {
+  if (pageTokenCache && Date.now() - pageTokenCache.at < 3600_000) return pageTokenCache.value;
+  const url = new URL(`${BASE}/${pageId()}`);
+  url.searchParams.set("fields", "access_token");
+  url.searchParams.set("access_token", token());
+  const res = await fetch(url, { cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  const value: string = data?.access_token || token();
+  pageTokenCache = { value, at: Date.now() };
+  return value;
+}
+
+type Opts = { asPage?: boolean };
+
+export async function gget(path: string, params: Params = {}, opts: Opts = {}) {
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined) url.searchParams.set(k, encode(v));
   }
-  url.searchParams.set("access_token", token());
+  url.searchParams.set("access_token", opts.asPage ? await pageToken() : token());
   return handle(await fetch(url, { cache: "no-store" }));
 }
 
-export async function gpost(path: string, params: Params = {}) {
+export async function gpost(path: string, params: Params = {}, opts: Opts = {}) {
   const body = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined) body.set(k, encode(v));
   }
-  body.set("access_token", token());
+  body.set("access_token", opts.asPage ? await pageToken() : token());
   return handle(
     await fetch(BASE + path, { method: "POST", body, cache: "no-store" }),
   );

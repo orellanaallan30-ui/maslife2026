@@ -59,8 +59,10 @@ export async function POST(req: Request) {
       if (!nuevo) continue;
 
       try {
-        // La respuesta privada usa el mismo endpoint de la página en ambas redes.
-        if (rule.dm_message) await privateReply(comment.id, rule.dm_message);
+        if (rule.dm_message) {
+          if (esInstagram) await privateReply(comment.id, rule.dm_message);
+          else await fb.privateReply(comment.id, rule.dm_message);
+        }
         if (rule.public_reply) {
           if (esInstagram) await replyToComment(comment.id, rule.public_reply);
           else await fb.replyToComment(comment.id, rule.public_reply);
