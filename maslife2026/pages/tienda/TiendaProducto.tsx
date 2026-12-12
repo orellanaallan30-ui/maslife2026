@@ -20,7 +20,7 @@ const TiendaProducto: React.FC = () => {
   const vista = useRef('');
 
   usePageMeta({
-    title: p ? `${p.nombre} | Tienda Mas Life` : 'Tienda | Clínica Mas Life',
+    title: p ? `${p.nombre} | Tienda Mas Life` : 'Tienda Mas Life',
     description: p ? p.descripcion.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 155) || p.nombre : 'Producto de la tienda Mas Life.',
     canonicalPath: `/tienda/${sku}`,
   });

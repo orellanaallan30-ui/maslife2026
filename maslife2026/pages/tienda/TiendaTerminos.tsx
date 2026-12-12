@@ -15,7 +15,7 @@ const Seccion: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titu
 const TiendaTerminos: React.FC = () => {
   usePageMeta({
     title: 'Términos de compra, despacho y devoluciones | Tienda Mas Life',
-    description: 'Condiciones de compra, despacho, garantía y derecho a retracto de la tienda de Clínica Mas Life.',
+    description: 'Condiciones de compra, despacho, garantía y derecho a retracto de Tienda Mas Life.',
     canonicalPath: '/tienda/terminos',
   });
 
@@ -28,12 +28,12 @@ const TiendaTerminos: React.FC = () => {
         <h1 className="mt-6 text-3xl lg:text-4xl text-slate-900" style={SERIF}>Términos de compra, despacho y devoluciones</h1>
 
         <Seccion titulo="1. Quién vende">
-          <p>Los productos de esta tienda los vende Clínica Mas Life (clinicamaslife.cl). Contacto: maslife@clinicamaslife.cl · WhatsApp +56 9 6532 9974.</p>
+          <p>Los productos de esta tienda los vende Tienda Mas Life (clinicamaslife.cl/tienda). Contacto: maslife@clinicamaslife.cl · WhatsApp +56 9 6532 9974.</p>
         </Seccion>
 
         <Seccion titulo="2. Precios y pago">
           <p>Los precios están en pesos chilenos e incluyen IVA. El costo de despacho se muestra antes de pagar, según la región de entrega.</p>
-          <p>El pago se realiza a través de MercadoPago con tarjeta de crédito, débito o saldo. Clínica Mas Life no recibe ni guarda los datos de tu tarjeta. La compra se confirma cuando MercadoPago aprueba el pago; te avisamos por correo.</p>
+          <p>El pago se realiza a través de MercadoPago con tarjeta de crédito, débito o saldo. Tienda Mas Life no recibe ni guarda los datos de tu tarjeta. La compra se confirma cuando MercadoPago aprueba el pago; te avisamos por correo.</p>
         </Seccion>
 
         <Seccion titulo="3. Despacho">

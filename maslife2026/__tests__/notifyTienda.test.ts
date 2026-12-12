@@ -49,7 +49,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => {
     const b = JSON.parse(init.body);
-    enviados.push({ to: b.to[0], subject: b.subject, html: b.html });
+    enviados.push({ to: b.to[0], subject: b.subject, html: b.html, from: b.from } as any);
     return { ok: true, json: async () => ({ id: 'id-1' }) };
   }));
 });
@@ -92,6 +92,16 @@ describe('/api/notify action shop-aviso', () => {
     expect(h).toContain('días hábiles');
     expect(h).not.toContain('<b>Pérez</b>');
     expect(h).not.toContain('+56912345678');
+  });
+
+  it('los correos de la tienda dicen Tienda Mas Life, nunca Clínica', async () => {
+    await llamar({ action: 'shop-aviso', tipo: 'nuevo-pedido', orderId: ORDER });
+    await llamar({ action: 'shop-aviso', tipo: 'confirmacion', orderId: ORDER });
+    for (const e of enviados as any[]) {
+      expect(e.html).toContain('Tienda Mas Life');
+      expect(e.html).not.toMatch(/Cl[ií]nica/);
+      expect(e.from).toMatch(/^Tienda Mas Life </);
+    }
   });
 
   it('el comprobante muestra envío gratis cuando no se cobró', async () => {

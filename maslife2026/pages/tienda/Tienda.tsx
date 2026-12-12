@@ -96,7 +96,7 @@ const Tienda: React.FC = () => {
   const busqueda = (params.get('q') || '').trim();
 
   usePageMeta({
-    title: 'Tienda de salud y bienestar | Clínica Mas Life',
+    title: 'Tienda de salud y bienestar | Tienda Mas Life',
     description: 'Suplementos originales de salud y bienestar con envío gratis a domicilio.',
     canonicalPath: '/tienda',
   });

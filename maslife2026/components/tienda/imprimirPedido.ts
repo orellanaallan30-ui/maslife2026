@@ -49,7 +49,7 @@ export function htmlImpresionPedido(o: PedidoImpresion): string {
     <p class="dir">${esc(o.comuna)}, ${esc(o.region)}</p>
     <p class="tel">Tel: ${esc(o.telefono || '—')}</p>
     <p class="num">Pedido ${numero}</p>
-    <div class="rem"><strong>Remitente:</strong> Clínica Mas Life · clinicamaslife.cl · maslife@clinicamaslife.cl</div>
+    <div class="rem"><strong>Remitente:</strong> Tienda Mas Life · maslife@clinicamaslife.cl</div>
   </div>
 </section>
 <section class="hoja">

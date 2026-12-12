@@ -397,7 +397,7 @@ function emailShell(opts: {
           <td class="ml-plate ml-pad" align="center" bgcolor="${SURFACE}" style="background-color:${SURFACE};padding:26px 32px 18px;">
             <img src="${logo.url}" width="${logo.w}" height="${logo.h}" alt="${logo.alt}"
                  style="display:block;margin:0 auto;width:${logo.w}px;height:${logo.h}px;max-width:60%;border:0;background-color:${SURFACE};font-family:${FONT_SANS};font-size:19px;line-height:26px;font-weight:800;color:${BRAND_TEAL_INK};text-decoration:none;">
-            <div style="font-family:${FONT_SANS};color:${INK_MUTED};font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;padding-top:10px;">${tienda ? 'clinicamaslife.cl/tienda' : 'clinicamaslife.cl'}</div>
+            ${tienda ? '' : `<div style="font-family:${FONT_SANS};color:${INK_MUTED};font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;padding-top:10px;">clinicamaslife.cl</div>`}
           </td>
         </tr>
         <tr><td style="padding:0 32px;"><div style="height:1px;line-height:1px;font-size:0;background-color:${BORDER};">&nbsp;</div></td></tr>
@@ -417,12 +417,12 @@ ${opts.bandas || ''}
             <div class="ml-foot-ink" style="font-family:${FONT_SANS};font-size:15px;line-height:22px;font-weight:800;color:${INK};letter-spacing:-0.2px;">${tienda ? 'Tienda Mas Life' : 'Clínica Mas Life'}</div>
             <div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:12px;line-height:18px;color:${INK_MUTED};padding-top:4px;">${tienda ? 'Suplementos con despacho a todo Chile' : 'Agenda online para profesionales de la salud'}</div>
             ${opts.footerExtra ? `<div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:11px;line-height:17px;color:${INK_MUTED};padding-top:10px;">${opts.footerExtra}</div>` : ''}
-            <div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:11px;line-height:17px;color:${INK_MUTED};padding-top:10px;">© ${year} Clínica Mas Life · Todos los derechos reservados.</div>
+            <div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:11px;line-height:17px;color:${INK_MUTED};padding-top:10px;">© ${year} ${tienda ? 'Tienda Mas Life' : 'Clínica Mas Life'} · Todos los derechos reservados.</div>
           </td>
         </tr>
 
       </table>
-      <div style="font-family:${FONT_SANS};font-size:11px;line-height:16px;color:${INK_MUTED};padding:14px 8px 0;max-width:${EMAIL_W}px;">Correo automático de <a href="https://clinicamaslife.cl" style="color:${BRAND_TEAL_INK};text-decoration:underline;">clinicamaslife.cl</a></div>
+      <div style="font-family:${FONT_SANS};font-size:11px;line-height:16px;color:${INK_MUTED};padding:14px 8px 0;max-width:${EMAIL_W}px;">${tienda ? 'Correo automático de Tienda Mas Life' : `Correo automático de <a href="https://clinicamaslife.cl" style="color:${BRAND_TEAL_INK};text-decoration:underline;">clinicamaslife.cl</a>`}</div>
     </td>
   </tr>
 </table>
@@ -1116,7 +1116,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const { data: items } = await supabase.from('order_items').select('nombre, cantidad, precio_unitario').eq('order_id', orderId);
     const RESEND_KEY = process.env.RESEND_API_KEY;
     if (!RESEND_KEY) return res.status(500).json({ error: 'RESEND_API_KEY no configurada' });
-    const FROM = (process.env.EMAIL_FROM || 'Clínica Maslife <notificaciones@clinicamaslife.cl>').trim();
+    // Remitente con el nombre de la tienda; la dirección es la misma de EMAIL_FROM.
+    const direccionFrom = (String(process.env.EMAIL_FROM || '').match(/<([^>]+)>/)?.[1] || String(process.env.EMAIL_FROM || '').trim() || 'notificaciones@clinicamaslife.cl');
+    const FROM = `Tienda Mas Life <${direccionFrom}>`;
     try {
       if (tipo === 'nuevo-pedido') {
         const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim();

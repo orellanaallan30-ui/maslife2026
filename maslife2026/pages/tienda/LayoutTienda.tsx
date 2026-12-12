@@ -325,7 +325,7 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
               </ul>
             </div>
           </div>
-          <p className="mt-10 border-t border-white/15 pt-6 text-xs text-white/60">© {new Date().getFullYear()} Clínica Mas Life · Todos los derechos reservados.</p>
+          <p className="mt-10 border-t border-white/15 pt-6 text-xs text-white/60">© {new Date().getFullYear()} Tienda Mas Life · Todos los derechos reservados.</p>
         </div>
       </footer>
 

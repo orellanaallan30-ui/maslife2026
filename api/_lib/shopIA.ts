@@ -98,7 +98,7 @@ export async function leerFactura(
       fallbacks: 'default',
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_FACTURA as any } },
       system: [
-        'Extraes datos de facturas, boletas, guías y listas de precios de proveedores chilenos de suplementos para la tienda de Clínica Mas Life.',
+        'Extraes datos de facturas, boletas, guías y listas de precios de proveedores chilenos de suplementos para Tienda Mas Life.',
         'Copia solo lo que está escrito en el documento: nunca inventes productos, cantidades ni precios.',
         'Si una línea tiene descuento, el precio unitario es el que queda después del descuento.',
         'Si el documento muestra columnas Neto e IVA o dice "valores netos", los precios NO incluyen IVA. Una boleta o lista de precios al público normalmente sí lo incluye.',
@@ -155,7 +155,7 @@ export async function asesorRentabilidad(contexto: unknown): Promise<Result<{ te
       fallbacks: 'default',
       output_config: { effort: 'medium' },
       system: [
-        'Eres asesor comercial de la tienda online de suplementos de Clínica Mas Life (Ovalle, Chile). El envío es gratis para el cliente.',
+        'Eres asesor comercial de la tienda online de suplementos Tienda Mas Life (Ovalle, Chile). El envío es gratis para el cliente.',
         'Recibes una tabla ya calculada por el sistema: costo, precio, ganancia y margen por producto, con y sin promociones, más el margen objetivo y si la empresa es afecta a IVA.',
         'Usa solo esos números: no inventes costos, ventas ni datos de mercado. Si un producto no tiene costo cargado, dilo y no lo evalúes.',
         'Responde en español de Chile, directo y breve (máximo 12 líneas), en texto plano con guiones, en este orden:',

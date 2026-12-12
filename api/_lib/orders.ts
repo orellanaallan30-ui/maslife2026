@@ -221,7 +221,7 @@ export async function crearPreferenciaMP(p: {
         // Solo medios inmediatos: el pedido se procesa al aprobarse el pago.
         payment_methods: { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }] },
         auto_return: 'approved',
-        statement_descriptor: 'CLINICAMASLIFE',
+        statement_descriptor: p.refPrefix === SHOP_REF_PREFIX ? 'TIENDAMASLIFE' : 'CLINICAMASLIFE',
         payer: p.payer,
         ...vencimiento,
       }),

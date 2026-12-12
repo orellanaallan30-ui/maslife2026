@@ -130,7 +130,7 @@ export async function asistenteDiseno(pedido: unknown, actual: unknown): Promise
   if (!key) return { ok: false, code: 503, error: 'El asistente no está configurado (falta ANTHROPIC_API_KEY)' };
   const base = limpiarContenido(actual);
   const sistema = [
-    'Eres diseñador web de la tienda online de Clínica Mas Life (Chile): suplementos y productos de salud y bienestar.',
+    'Eres diseñador web de la tienda online Tienda Mas Life (Chile): suplementos y productos de salud y bienestar.',
     'Respondes SOLO con un objeto JSON válido, sin texto adicional, con esta forma:',
     '{"contenido": <mismo esquema que el diseño actual>, "nota": "<1-2 frases en español explicando el cambio>"}.',
     `Fuentes permitidas: ${FUENTES_PERMITIDAS.join(', ')}. Colores en hex #RRGGBB con buen contraste (texto blanco sobre colorPrimario).`,
@@ -442,7 +442,7 @@ export async function feedMeta(): Promise<string> {
     return [
       p.sku, p.nombre.slice(0, 150), (sinHtml(p.descripcion || '') || p.nombre).slice(0, 5000),
       pub.agotado ? 'out of stock' : 'in stock', 'new', `${p.precio_venta} CLP`,
-      `https://clinicamaslife.cl/tienda/${p.sku}`, p.imagenes[0], 'Clínica Mas Life', CATEGORIA_GOOGLE[p.categoria] || '',
+      `https://clinicamaslife.cl/tienda/${p.sku}`, p.imagenes[0], 'Tienda Mas Life', CATEGORIA_GOOGLE[p.categoria] || '',
     ].map(csv).join(',');
   });
   return [cabecera, ...filas].join('\n') + '\n';
