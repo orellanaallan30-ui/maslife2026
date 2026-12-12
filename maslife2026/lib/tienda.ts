@@ -27,7 +27,7 @@ export const FUENTES = ['Fraunces', 'Manrope', 'Inter', 'Playfair Display', 'Lor
 
 /** Diseño por defecto de la portada; el editor del panel lo reemplaza campo por campo. */
 export const CONTENIDO_POR_DEFECTO: ContenidoTienda = {
-  banner: { titulo: 'Bienestar diario,', destacado: 'directo a tu puerta', bajada: 'Suplementos y productos de salud y bienestar, con pago seguro y despacho a domicilio en todo Chile.', boton: 'Ver productos' },
+  banner: { titulo: 'Bienestar diario,', destacado: 'directo a tu puerta', bajada: 'Suplementos originales de laboratorio, con pago seguro con MercadoPago y despacho a tu domicilio.', boton: 'Ver productos' },
   banner2: { titulo: 'Arma tu pedido y', destacado: 'recíbelo en casa', bajada: 'Elige tus productos, paga con MercadoPago y te avisamos por correo cuando tu pedido salga.', boton: 'Comprar ahora' },
   marca: { logoUrl: '', logoAltura: 40, mostrarNombre: true },
   imagenes: { banner: '', banner2: '' },

@@ -7,6 +7,7 @@ import {
   type ProductoTienda,
 } from '../../lib/tienda';
 import { LayoutTienda, Skeleton, C, SERIF } from './LayoutTienda';
+import { Frasco } from './Frasco';
 
 const TiendaProducto: React.FC = () => {
   const { sku = '' } = useParams();
@@ -65,7 +66,7 @@ const TiendaProducto: React.FC = () => {
               <div className="aspect-square overflow-hidden rounded-3xl" style={{ background: C.mentaClara }}>
                 {p.imagenes[foto]
                   ? <img src={p.imagenes[foto]} alt={p.nombre} decoding="async" width={800} height={800} {...{ fetchpriority: 'high' }} className="h-full w-full object-contain p-8" />
-                  : <span className="flex h-full items-center justify-center material-icons-round text-6xl text-slate-300">inventory_2</span>}
+                  : <Frasco nombre={p.nombre} className="h-full w-full p-10" />}
               </div>
               {p.imagenes.length > 1 && (
                 <div className="mt-3 flex gap-2 overflow-x-auto">

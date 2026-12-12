@@ -55,6 +55,16 @@ const REDES = [
 ];
 
 /** Logotipo en texto: evita cargar el PNG del logo (2 MB) en cada visita a la tienda. */
+/** Franja superior: si solo se despacha a una región y gratis, lo dice; si no, mensaje general. */
+function useTextoEnvio(): string {
+  const [regiones, setRegiones] = useState<Array<{ nombre: string; envio: number }>>(() => (catalogoEnCache()?.regiones as any) || []);
+  useEffect(() => { cargarCatalogo().then(c => setRegiones((c?.regiones as any) || [])).catch(() => { /* mensaje general */ }); }, []);
+  const titulo = (t: string) => t.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+  if (regiones.length === 1 && Number(regiones[0].envio) === 0) return `Envío gratis en la Región de ${titulo(regiones[0].nombre)}`;
+  if (regiones.length > 0 && regiones.every(r => Number(r.envio) === 0)) return 'Envío gratis a domicilio';
+  return 'Despacho a domicilio';
+}
+
 const Logotipo: React.FC<{ claro?: boolean }> = ({ claro = false }) => {
   const { marca } = useContenidoTienda();
   if (marca.logoUrl) {
@@ -204,6 +214,7 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
   const [abierto, setAbierto] = useState(false);
   const { pathname } = useLocation();
   useEscucharEditor();
+  const textoEnvio = useTextoEnvio();
   const { tema } = useContenidoTienda();
   useEffect(() => { cargarFuentes([tema.fuenteTitulos, tema.fuenteTexto]); }, [tema.fuenteTitulos, tema.fuenteTexto]);
   const variables = {
@@ -237,7 +248,7 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
         </div>
       )}
       <div className="px-4 py-2 text-center text-xs font-bold" style={{ background: C.menta, color: C.petroleo }}>
-        Despacho a domicilio en Chile · Pago seguro con MercadoPago
+        {textoEnvio} · Pago seguro con MercadoPago
       </div>
 
       <header className="sticky top-0 z-30 px-2 pt-2 lg:px-4" style={{ background: fondo }}>

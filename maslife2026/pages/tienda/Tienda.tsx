@@ -8,6 +8,7 @@ import {
 } from '../../lib/tienda';
 import { LayoutTienda, Skeleton, C, SERIF } from './LayoutTienda';
 import { useContenidoTienda } from './useContenido';
+import { Frasco } from './Frasco';
 
 type Categoria = ProductoTienda['categoria'];
 const SUBTITULO: Record<Categoria, string> = {
@@ -18,7 +19,8 @@ const ICONO: Record<Categoria, string> = { suplementos: 'medication', rehabilita
 const BENEFICIOS = [
   { icono: 'lock', titulo: 'Pago seguro', texto: 'Pagas con MercadoPago. No guardamos los datos de tu tarjeta.' },
   { icono: 'local_shipping', titulo: 'Despacho con seguimiento', texto: 'Te enviamos por correo el número de seguimiento.' },
-  { icono: 'verified', titulo: 'Registro sanitario visible', texto: 'En cada suplemento verás su registro antes de comprar.' },
+  { icono: 'verified', titulo: 'Productos originales', texto: 'Envases sellados, directo del laboratorio. Nada a granel.' },
+  { icono: 'chat', titulo: 'Te atendemos por WhatsApp', texto: 'Resolvemos tus dudas antes y después de comprar.' },
 ];
 
 // Respuestas basadas en los términos de la tienda (/tienda/terminos).
@@ -45,7 +47,7 @@ const Tarjeta: React.FC<{ p: ProductoTienda; prioridad: boolean }> = ({ p, prior
         {p.imagenes[0]
           ? <img src={p.imagenes[0]} alt={p.nombre} loading={prioridad ? 'eager' : 'lazy'} decoding="async" width={600} height={600}
               className="h-full w-full object-contain p-6 transition-transform duration-300 group-hover:scale-105" />
-          : <span className="flex h-full items-center justify-center material-icons-round text-5xl text-slate-300">inventory_2</span>}
+          : <Frasco nombre={p.nombre} className="h-full w-full p-5 transition-transform duration-300 group-hover:scale-105" />}
         {p.agotado && <span className="absolute right-3 top-3 rounded-lg bg-slate-700 px-2.5 py-1 text-xs font-extrabold text-white">Agotado</span>}
       </Link>
       <div className="flex flex-1 flex-col px-1 pt-3">
@@ -63,11 +65,17 @@ const Tarjeta: React.FC<{ p: ProductoTienda; prioridad: boolean }> = ({ p, prior
 };
 
 /** Composición del banner con las fotos de los productos (o una ilustración si no hay). */
-const Composicion: React.FC<{ fotos: string[] }> = ({ fotos }) => (
+const Composicion: React.FC<{ fotos: string[]; nombres?: string[] }> = ({ fotos, nombres = [] }) => (
   <div className="relative h-72 overflow-hidden rounded-3xl lg:h-full lg:min-h-[340px]" style={{ background: C.menta }}>
     <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full" style={{ background: '#fff', opacity: 0.6 }} />
     <div className="absolute -bottom-12 -left-12 h-56 w-56 rounded-full" style={{ background: C.naranja, opacity: 0.12 }} />
-    {fotos.length === 0 ? (
+    {fotos.length === 0 && nombres.length > 0 ? (
+      <div className="absolute inset-0 flex items-end justify-center gap-1 px-4 pb-4">
+        {nombres.slice(0, 3).map((n, i) => (
+          <Frasco key={n} nombre={n} className={`min-w-0 drop-shadow-xl ${i === 1 ? 'z-10 h-60 w-[38%] lg:h-72' : 'h-44 w-[30%] lg:h-52'}`} />
+        ))}
+      </div>
+    ) : fotos.length === 0 ? (
       <span className="absolute inset-0 flex items-center justify-center material-icons-round text-8xl" style={{ color: C.petroleo, opacity: 0.25 }}>spa</span>
     ) : (
       <div className="absolute inset-0 flex items-end justify-center gap-2 px-6 pb-6">
@@ -91,7 +99,7 @@ const Tienda: React.FC = () => {
 
   usePageMeta({
     title: 'Tienda de salud y bienestar | Clínica Mas Life',
-    description: 'Suplementos y productos de salud y bienestar con pago seguro y despacho a domicilio en todo Chile.',
+    description: 'Suplementos y productos de salud y bienestar con pago seguro con MercadoPago y despacho a domicilio.',
     canonicalPath: '/tienda',
   });
 
@@ -105,6 +113,12 @@ const Tienda: React.FC = () => {
     .filter(p => !busqueda || normal(`${p.nombre} ${CATEGORIAS[p.categoria]}`).includes(normal(busqueda)));
   const fotosBanner = todos.filter(p => !p.agotado && p.imagenes[0]).map(p => p.imagenes[0]);
   // Con pocos productos se repiten los del banner principal antes que mostrar uno solo.
+  // Sin fotos: tres frascos ilustrados, variados (magnesio al centro, que es el más grande).
+  const disponibles = todos.filter(p => !p.agotado).map(p => p.nombre);
+  const buscar = (re: RegExp) => disponibles.find(n => re.test(n));
+  const nombresBanner = [buscar(/omega/i), buscar(/magnesio/i), buscar(/melena|vitamina/i)]
+    .filter((n): n is string => !!n)
+    .concat(disponibles).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3);
   const fotosSecundario = fotosBanner.length >= 5 ? fotosBanner.slice(3, 6) : fotosBanner.slice(0, 3);
   const elegirCategoria = (c: Categoria | '') => { setParams(c ? { cat: c } : {}); document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' }); };
 
@@ -124,7 +138,7 @@ const Tienda: React.FC = () => {
           </div>
           {txt.imagenes.banner
             ? <div className="h-72 overflow-hidden rounded-3xl lg:h-full lg:min-h-[340px]"><img src={txt.imagenes.banner} alt="" className="h-full w-full object-cover" /></div>
-            : <Composicion fotos={fotosBanner} />}
+            : <Composicion fotos={fotosBanner} nombres={nombresBanner} />}
         </div>
       </section>
 
@@ -202,7 +216,7 @@ const Tienda: React.FC = () => {
       {/* 5. Beneficios */}
       {txt.secciones.beneficios && (
       <section className="t-sec px-4 pt-14">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-4 gap-6">
           {BENEFICIOS.map(b => (
             <div key={b.titulo} className="flex items-start gap-4">
               <span aria-hidden="true" className="material-icons-round rounded-full p-3 text-2xl" style={{ color: C.petroleo, background: C.menta }}>{b.icono}</span>
