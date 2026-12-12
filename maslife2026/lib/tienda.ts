@@ -28,7 +28,7 @@ export const FUENTES = ['Fraunces', 'Manrope', 'Inter', 'Playfair Display', 'Lor
 /** Diseño por defecto de la portada; el editor del panel lo reemplaza campo por campo. */
 export const CONTENIDO_POR_DEFECTO: ContenidoTienda = {
   banner: { titulo: 'Suplementos originales', destacado: 'con envío gratis', bajada: 'Compra en minutos y recíbelo en tu casa.', boton: 'Comprar ahora' },
-  banner2: { titulo: 'Arma tu pedido y', destacado: 'recíbelo en casa', bajada: 'Elige tus productos, paga con MercadoPago y te avisamos por correo cuando tu pedido salga.', boton: 'Comprar ahora' },
+  banner2: { titulo: 'Arma tu pedido y', destacado: 'recíbelo en casa', bajada: 'Elige tus productos y te avisamos por correo cuando tu pedido salga.', boton: 'Comprar ahora' },
   marca: { logoUrl: '', logoAltura: 40, mostrarNombre: true },
   imagenes: { banner: '', banner2: '' },
   tema: { colorPrimario: '#0B4F5C', colorAcento: '#E8731C', colorSuave: '#E6F2F1', fuenteTitulos: 'Fraunces', fuenteTexto: 'Manrope', radio: 'redondeado', espaciado: 'normal', ancho: 'normal' },
