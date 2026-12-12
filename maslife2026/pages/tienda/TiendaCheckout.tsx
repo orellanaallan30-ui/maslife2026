@@ -51,7 +51,7 @@ const TiendaCheckout: React.FC = () => {
   const [empresa, setEmpresa] = useState(''); // campo trampa para bots
   const clave = useRef(nuevaClaveCheckout());
 
-  usePageMeta({ title: 'Finalizar compra | Tienda Mas Life', description: 'Completa tus datos de despacho y paga con MercadoPago.', canonicalPath: '/tienda/checkout' });
+  usePageMeta({ title: 'Finalizar compra | Tienda Mas Life', description: 'Completa tus datos de despacho y paga de forma segura.', canonicalPath: '/tienda/checkout' });
 
   useEffect(() => { cargarCatalogo().then(setCatalogo).catch(e => { if (!catalogo) setError(e.message); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   useEffect(() => {
@@ -179,9 +179,9 @@ const TiendaCheckout: React.FC = () => {
               </Paso>
 
               <Paso n={3} titulo="Pago">
-                <p className="text-sm text-slate-600">Al confirmar te llevamos a MercadoPago para pagar con tarjeta de crédito, débito o saldo. Tus datos de pago quedan solo en MercadoPago.</p>
+                <p className="text-sm text-slate-600">Al confirmar te llevamos al link de cobro, donde puedes pagar con el medio de pago que prefieras. Tus datos de pago no quedan guardados en nuestra tienda.</p>
                 <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
-                  {['Visa', 'Mastercard', 'Débito', 'MercadoPago'].map(m => <span key={m} className="rounded-lg border border-slate-200 px-3 py-1.5">{m}</span>)}
+                  {['Crédito', 'Débito', 'Visa', 'Mastercard'].map(m => <span key={m} className="rounded-lg border border-slate-200 px-3 py-1.5">{m}</span>)}
                 </div>
               </Paso>
             </div>
@@ -225,10 +225,10 @@ const TiendaCheckout: React.FC = () => {
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-base font-extrabold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
                   style={{ background: C.petroleo }}>
                   <span aria-hidden="true" className="material-icons-round text-lg">lock</span>
-                  {cargando ? 'Conectando con MercadoPago…' : hayAgotados ? 'Quita los productos agotados' : previa ? `Comprar en modo prueba · ${clp(total)}` : `Pagar ${clp(total)}`}
+                  {cargando ? 'Abriendo el link de pago…' : hayAgotados ? 'Quita los productos agotados' : previa ? `Comprar en modo prueba · ${clp(total)}` : `Pagar ${clp(total)}`}
                 </button>
                 {previa && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-center text-xs font-bold text-amber-800">Modo prueba: es un pago real con MercadoPago. El pedido quedará marcado como PRUEBA y no se informa a Meta.</p>}
-                <p className="mt-3 text-center text-xs text-slate-500">Conexión cifrada · El total final se confirma en MercadoPago</p>
+                <p className="mt-3 text-center text-xs text-slate-500">Pago seguro · Conexión cifrada</p>
               </div>
             </aside>
           </form>

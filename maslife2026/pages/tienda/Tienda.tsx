@@ -28,7 +28,7 @@ const PREGUNTAS = [
   { p: '¿Qué pasa si un producto se agota después de pagar?', r: 'Te contactamos para ofrecerte una alternativa o la devolución total de tu dinero.' },
   { p: '¿Necesito receta?', r: 'No. En esta tienda no vendemos medicamentos: solo suplementos y productos de salud y bienestar de venta libre.' },
   { p: '¿Puedo cambiar o devolver un producto?', r: 'Tienes 10 días desde que lo recibes para retractarte, con el producto sin uso y sellado. Los suplementos y productos de uso personal abiertos no tienen retracto por higiene. Si viene con falla, aplica la garantía legal.' },
-  { p: '¿Cómo puedo pagar?', r: 'Con tarjeta de crédito, débito o saldo de MercadoPago. El pago se confirma en el momento.' },
+  { p: '¿Cómo puedo pagar?', r: 'Con tarjeta de crédito, débito y otros medios de pago, en un link de pago seguro. El pago se confirma en el momento.' },
 ];
 
 const Tarjeta: React.FC<{ p: ProductoTienda; prioridad: boolean }> = ({ p, prioridad }) => {

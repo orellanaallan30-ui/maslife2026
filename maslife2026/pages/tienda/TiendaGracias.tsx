@@ -70,7 +70,7 @@ const TiendaGracias: React.FC = () => {
           </>)}
           {estado === 'pendiente' && (<>
             <p className="text-2xl font-extrabold text-slate-900">Tu pago aún se está procesando</p>
-            <p className="mt-3 text-slate-600">Cuando MercadoPago lo apruebe, preparamos tu pedido. Esta página se actualiza sola.</p>
+            <p className="mt-3 text-slate-600">Cuando el pago se apruebe, preparamos tu pedido. Esta página se actualiza sola.</p>
             <button onClick={() => { intentos.current = 0; setEstado('verificando'); verificar(); }}
               className="mt-6 rounded-full px-6 py-3 font-extrabold text-white" style={{ background: C.petroleo }}>Verificar de nuevo</button>
           </>)}
