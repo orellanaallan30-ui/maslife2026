@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { ImportarShopify } from './ImportarShopify';
-import { imprimirPedido } from './tienda/imprimirPedido';
+import { imprimirPedido, datosParaBlue } from './tienda/imprimirPedido';
 // Las secciones pesadas se cargan solo al abrirlas: el panel abre más rápido en el celular.
 const EditorTienda = React.lazy(() => import('./tienda/EditorTienda').then(m => ({ default: m.EditorTienda })));
 const CotizadorEnvios = React.lazy(() => import('./tienda/CotizadorEnvios').then(m => ({ default: m.CotizadorEnvios })));
@@ -452,10 +452,20 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
                   )}
                 </div>
                 {o.status === 'pagado' && (
-                  <button onClick={() => { if (!imprimirPedido(o)) setAviso({ tipo: 'error', texto: 'El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.' }); }}
-                    className={`${boton} mt-2 inline-flex items-center gap-1 bg-slate-800 text-white`}>
-                    <span aria-hidden="true" className="material-icons-round text-sm">print</span> Imprimir etiqueta y detalle
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button onClick={() => {
+                      navigator.clipboard.writeText(datosParaBlue(o))
+                        .then(() => setAviso({ tipo: 'ok', texto: 'Datos copiados. Pégalos en el envío de Blue Express.' }))
+                        .catch(() => setAviso({ tipo: 'error', texto: 'No se pudieron copiar los datos. Cópialos a mano desde el pedido.' }));
+                    }}
+                      className={`${boton} inline-flex items-center gap-1 bg-sky-700 text-white`}>
+                      <span aria-hidden="true" className="material-icons-round text-sm">content_copy</span> Copiar datos para Blue Express
+                    </button>
+                    <button onClick={() => { if (!imprimirPedido(o)) setAviso({ tipo: 'error', texto: 'El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.' }); }}
+                      className={`${boton} inline-flex items-center gap-1 bg-slate-800 text-white`}>
+                      <span aria-hidden="true" className="material-icons-round text-sm">print</span> Imprimir etiqueta y lista de empaque
+                    </button>
+                  </div>
                 )}
                 {o.status === 'pagado' && (
                   <div className="mt-2 text-xs text-slate-600 space-y-1 break-words">
