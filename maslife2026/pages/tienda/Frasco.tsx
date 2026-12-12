@@ -48,7 +48,7 @@ export const Frasco: React.FC<{ nombre: string; className?: string; marca?: stri
       <rect x="70" y="150" width="160" height="150" fill={p.etiqueta} />
       <text x="150" y="178" textAnchor="middle" fontFamily="Manrope, system-ui, sans-serif" fontSize="13" fontWeight="800" letterSpacing="3" fill={p.texto} opacity="0.7">{marca}</text>
       {lineas.map((l, i) => (
-        <text key={i} x="150" y={y0 + i * paso} textAnchor="middle" fontFamily="Fraunces, Georgia, serif" fontSize={fs} fontWeight="600" fill={p.texto}>{l}</text>
+        <text key={i} x="150" y={y0 + i * paso} textAnchor="middle" fontFamily="Montserrat, Arial, sans-serif" fontSize={fs} fontWeight="800" fill={p.texto}>{l}</text>
       ))}
       <g opacity="0.9">
         <rect x="214" y="318" width="46" height="20" rx="10" fill={p.tapa} transform="rotate(-18 237 328)" />

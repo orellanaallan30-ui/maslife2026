@@ -76,7 +76,7 @@ const TiendaGracias: React.FC = () => {
           </>)}
           {estado === 'pagado' && pedido && (<>
             <span className="material-icons-round rounded-full p-3 text-4xl text-white" style={{ background: C.teal }}>check</span>
-            <p className="mt-4 text-3xl text-slate-900" style={{ ...SERIF, fontWeight: 400 }}>¡Gracias por tu compra!</p>
+            <p className="mt-4 text-3xl text-slate-900" style={SERIF}>¡Gracias por tu compra!</p>
             <p className="mt-2 text-sm text-slate-500">Pedido {orderId.slice(0, 8).toUpperCase()}</p>
             <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-left text-sm">
               {(pedido.items || []).map(i => (

@@ -42,10 +42,10 @@ const Tarjeta: React.FC<{ p: ProductoTienda; prioridad: boolean }> = ({ p, prior
   };
   return (
     <article className="group flex flex-col">
-      <Link to={`/tienda/${p.sku}`} className="relative block aspect-square overflow-hidden rounded-3xl" style={{ background: C.mentaClara }}>
+      <Link to={`/tienda/${p.sku}`} className={`relative block aspect-square overflow-hidden rounded-3xl ${p.imagenes[0] ? 'border border-slate-100' : ''}`} style={{ background: p.imagenes[0] ? '#fff' : C.mentaClara }}>
         {p.imagenes[0]
           ? <img src={p.imagenes[0]} alt={p.nombre} loading={prioridad ? 'eager' : 'lazy'} decoding="async" width={600} height={600}
-              className="h-full w-full object-contain p-6 transition-transform duration-300 group-hover:scale-105" />
+              className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105" />
           : <Frasco nombre={p.nombre} className="h-full w-full p-5 transition-transform duration-300 group-hover:scale-105" />}
         {p.agotado && <span className="absolute right-3 top-3 rounded-lg bg-slate-700 px-2.5 py-1 text-xs font-extrabold text-white">Agotado</span>}
       </Link>
@@ -76,10 +76,10 @@ const Composicion: React.FC<{ fotos: string[]; nombres?: string[] }> = ({ fotos,
     ) : fotos.length === 0 ? (
       <span className="absolute inset-0 flex items-center justify-center material-icons-round text-8xl" style={{ color: C.petroleo, opacity: 0.25 }}>spa</span>
     ) : (
-      <div className="absolute inset-0 flex items-end justify-center gap-2 px-6 pb-6">
+      <div className="absolute inset-0 flex items-center justify-center gap-2 px-4">
         {fotos.slice(0, 3).map((src, i) => (
           <img key={src} src={src} alt="" decoding="async"
-            className={`min-w-0 rounded-2xl bg-white object-contain p-3 shadow-xl shadow-slate-900/10 ${i === 1 ? 'z-10 h-52 w-[38%] lg:h-64' : 'h-36 w-[28%] lg:h-44'}`} />
+            className={`aspect-square min-w-0 rounded-2xl bg-white object-contain p-1 shadow-xl shadow-slate-900/10 ${i === 1 ? 'z-10 w-[40%]' : 'w-[30%]'}`} />
         ))}
       </div>
     )}
@@ -97,7 +97,7 @@ const Tienda: React.FC = () => {
 
   usePageMeta({
     title: 'Tienda de salud y bienestar | Clínica Mas Life',
-    description: 'Suplementos y productos de salud y bienestar con pago seguro con MercadoPago y despacho a domicilio.',
+    description: 'Suplementos originales de salud y bienestar con envío gratis a domicilio.',
     canonicalPath: '/tienda',
   });
 
@@ -108,8 +108,12 @@ const Tienda: React.FC = () => {
   const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const productos = todos
     .filter(p => !filtro || p.categoria === filtro)
-    .filter(p => !busqueda || normal(`${p.nombre} ${CATEGORIAS[p.categoria]}`).includes(normal(busqueda)));
-  const fotosBanner = todos.filter(p => !p.agotado && p.imagenes[0]).map(p => p.imagenes[0]);
+    .filter(p => !busqueda || normal(`${p.nombre} ${CATEGORIAS[p.categoria]}`).includes(normal(busqueda)))
+    .sort((a, b) => Number(!a.imagenes[0]) - Number(!b.imagenes[0])); // con foto primero
+  // Fotos del banner: primero omega, magnesio y melena (los más buscados), luego el resto.
+  const conFoto = todos.filter(p => !p.agotado && p.imagenes[0]);
+  const destacados = [/omega/i, /magnesio/i, /melena/i].map(re => conFoto.find(p => re.test(p.nombre))).filter((p): p is NonNullable<typeof p> => !!p);
+  const fotosBanner = [...destacados, ...conFoto].filter((p, i, a) => a.indexOf(p) === i).map(p => p.imagenes[0]);
   // Con pocos productos se repiten los del banner principal antes que mostrar uno solo.
   // Sin fotos: tres frascos ilustrados, variados (magnesio al centro, que es el más grande).
   const disponibles = todos.filter(p => !p.agotado).map(p => p.nombre);
@@ -126,8 +130,8 @@ const Tienda: React.FC = () => {
       <section className="px-2 pt-3 lg:px-4">
         <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-2 gap-4 rounded-3xl p-6 lg:gap-6 lg:p-10" style={{ background: C.petroleo }}>
           <div className="flex flex-col justify-center text-white">
-            <h1 className="text-3xl lg:text-5xl leading-[1.08]" style={{ ...SERIF, fontWeight: 400 }}>
-              {txt.banner.titulo} <em style={{ color: '#FFB27A' }}>{txt.banner.destacado}</em>
+            <h1 className="text-3xl lg:text-5xl leading-[1.08]" style={SERIF}>
+              {txt.banner.titulo} <span style={{ color: '#FFB27A' }}>{txt.banner.destacado}</span>
             </h1>
             {txt.banner.bajada && <p className="mt-3 max-w-md text-base text-white/85">{txt.banner.bajada}</p>}
             <a href="#productos" className="mt-6 inline-flex w-fit items-center gap-2 rounded-full px-7 py-3.5 text-lg font-extrabold text-white shadow-lg shadow-black/20" style={{ background: C.naranja }}>
@@ -155,7 +159,7 @@ const Tienda: React.FC = () => {
                       : <span aria-hidden="true" className="material-icons-round text-4xl" style={{ color: C.petroleo }}>{ICONO[c]}</span>}
                   </span>
                   <span className="mt-3 font-extrabold" style={{ color: C.petroleo }}>{CATEGORIAS[c]}</span>
-                  <span className="text-sm italic text-slate-500" style={SERIF}>{SUBTITULO[c]}</span>
+                  <span className="text-sm text-slate-500">{SUBTITULO[c]}</span>
                 </button>
               );
             })}
@@ -196,7 +200,7 @@ const Tienda: React.FC = () => {
         <section className="t-sec px-2 pt-14 lg:px-4">
           <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-2 items-center gap-6 overflow-hidden rounded-3xl p-6 lg:p-10" style={{ background: C.menta }}>
             <div>
-              <h2 className="text-3xl lg:text-4xl leading-tight" style={{ ...SERIF, color: C.petroleo }}>{txt.banner2.titulo} <em>{txt.banner2.destacado}</em></h2>
+              <h2 className="text-3xl lg:text-4xl leading-tight" style={{ ...SERIF, color: C.petroleo }}>{txt.banner2.titulo} <span style={{ color: C.naranja }}>{txt.banner2.destacado}</span></h2>
               <p className="mt-3 max-w-md text-slate-600">{txt.banner2.bajada}</p>
               <a href="#productos" className="mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 font-bold text-white" style={{ background: C.petroleo }}>
                 {txt.banner2.boton} <span aria-hidden="true" className="material-icons-round text-lg">arrow_forward</span>
@@ -218,7 +222,7 @@ const Tienda: React.FC = () => {
           {BENEFICIOS.map(b => (
             <div key={b.titulo} className="flex items-start gap-4">
               <span aria-hidden="true" className="material-icons-round rounded-full p-3 text-2xl" style={{ color: C.petroleo, background: C.menta }}>{b.icono}</span>
-              <div><p className="font-extrabold" style={{ color: C.petroleo }}>{b.titulo}</p><p className="mt-1 text-sm italic text-slate-500" style={SERIF}>{b.texto}</p></div>
+              <div><p className="font-extrabold" style={{ color: C.petroleo }}>{b.titulo}</p><p className="mt-1 text-sm text-slate-500">{b.texto}</p></div>
             </div>
           ))}
         </div>

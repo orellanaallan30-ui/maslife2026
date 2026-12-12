@@ -63,7 +63,7 @@ const LARGOS: Record<keyof ContenidoBanner, number> = { titulo: 80, destacado: 8
 export const FUENTES_PERMITIDAS = ['Fraunces', 'Manrope', 'Inter', 'Playfair Display', 'Lora', 'Montserrat', 'Poppins', 'DM Sans', 'Nunito', 'Cormorant Garamond'];
 const TEMA_POR_DEFECTO: TemaTienda = {
   colorPrimario: '#0B4F5C', colorAcento: '#E8731C', colorSuave: '#E6F2F1',
-  fuenteTitulos: 'Fraunces', fuenteTexto: 'Manrope', radio: 'redondeado', espaciado: 'normal', ancho: 'normal',
+  fuenteTitulos: 'Montserrat', fuenteTexto: 'Inter', radio: 'redondeado', espaciado: 'normal', ancho: 'normal',
 };
 
 /**

@@ -25,7 +25,7 @@ const TiendaTerminos: React.FC = () => {
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
           Borrador pendiente de revisión legal. Este texto se publicará en su versión final antes de abrir la tienda.
         </p>
-        <h1 className="mt-6 text-3xl lg:text-4xl text-slate-900" style={{ ...SERIF, fontWeight: 400 }}>Términos de compra, despacho y devoluciones</h1>
+        <h1 className="mt-6 text-3xl lg:text-4xl text-slate-900" style={SERIF}>Términos de compra, despacho y devoluciones</h1>
 
         <Seccion titulo="1. Quién vende">
           <p>Los productos de esta tienda los vende Clínica Mas Life (clinicamaslife.cl). Contacto: maslife@clinicamaslife.cl · WhatsApp +56 9 6532 9974.</p>

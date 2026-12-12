@@ -6,11 +6,12 @@ import {
   cargarProducto, catalogoEnCache, agregarAlCarrito, abrirCarrito, clp, CATEGORIAS, MAX_UNIDADES, enVistaPrevia,
   type ProductoTienda,
 } from '../../lib/tienda';
-import { LayoutTienda, Skeleton, C, SERIF } from './LayoutTienda';
+import { LayoutTienda, Skeleton, C, SERIF, useTextoEnvio } from './LayoutTienda';
 import { Frasco } from './Frasco';
 
 const TiendaProducto: React.FC = () => {
   const { sku = '' } = useParams();
+  const textoEnvio = useTextoEnvio();
   // Si viene desde la lista, se pinta al instante con el catálogo en caché.
   const [p, setP] = useState<ProductoTienda | null>(() => catalogoEnCache()?.productos.find(x => x.sku === sku) || null);
   const [error, setError] = useState('');
@@ -63,17 +64,17 @@ const TiendaProducto: React.FC = () => {
         {p && (
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14">
             <div>
-              <div className="aspect-square overflow-hidden rounded-3xl" style={{ background: C.mentaClara }}>
+              <div className={`aspect-square overflow-hidden rounded-3xl ${p.imagenes[foto] ? 'border border-slate-100' : ''}`} style={{ background: p.imagenes[foto] ? '#fff' : C.mentaClara }}>
                 {p.imagenes[foto]
-                  ? <img src={p.imagenes[foto]} alt={p.nombre} decoding="async" width={800} height={800} {...{ fetchpriority: 'high' }} className="h-full w-full object-contain p-8" />
+                  ? <img src={p.imagenes[foto]} alt={p.nombre} decoding="async" width={800} height={800} {...{ fetchpriority: 'high' }} className="h-full w-full object-contain p-3" />
                   : <Frasco nombre={p.nombre} className="h-full w-full p-10" />}
               </div>
               {p.imagenes.length > 1 && (
                 <div className="mt-3 flex gap-2 overflow-x-auto">
                   {p.imagenes.map((src, i) => (
                     <button key={src} onClick={() => setFoto(i)} aria-label={`Ver foto ${i + 1}`} aria-pressed={i === foto}
-                      className="h-16 w-16 flex-none overflow-hidden rounded-xl border-2" style={{ borderColor: i === foto ? C.petroleo : 'transparent' }}>
-                      <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-8" />
+                      className="h-16 w-16 flex-none overflow-hidden rounded-xl border-2 bg-white" style={{ borderColor: i === foto ? C.petroleo : '#E2E8F0' }}>
+                      <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-0.5" />
                     </button>
                   ))}
                 </div>
@@ -82,9 +83,9 @@ const TiendaProducto: React.FC = () => {
 
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: C.teal }}>{CATEGORIAS[p.categoria]}</span>
-              <h1 className="mt-2 text-3xl lg:text-4xl leading-tight text-slate-900" style={{ ...SERIF, fontWeight: 400 }}>{p.nombre}</h1>
+              <h1 className="mt-2 text-3xl lg:text-4xl leading-tight text-slate-900" style={SERIF}>{p.nombre}</h1>
               <p className="mt-4 text-3xl font-extrabold text-slate-900">{clp(p.precio)}</p>
-              <p className="mt-1 text-sm text-slate-500">IVA incluido. El envío se calcula según tu región.</p>
+              <p className="mt-1 text-sm font-semibold" style={{ color: C.teal }}>IVA incluido · {textoEnvio}</p>
               {p.registro && (
                 <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
                   <span className="material-icons-round text-sm">verified</span> Registro sanitario: {p.registro}
@@ -107,8 +108,8 @@ const TiendaProducto: React.FC = () => {
               )}
 
               <ul className="mt-6 space-y-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-700">
-                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>local_shipping</span>Despacho a domicilio con seguimiento. Te avisamos por correo cuando sale tu pedido.</li>
-                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>lock</span>Pago seguro con MercadoPago: tarjeta de crédito, débito o saldo.</li>
+                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>check_circle</span>{textoEnvio}. Te avisamos por correo cuando sale tu pedido.</li>
+                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>verified</span>Productos originales. Paga con tarjeta de crédito o débito.</li>
                 <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>support_agent</span>¿Dudas sobre el uso? Te orientamos por WhatsApp antes de comprar.</li>
               </ul>
 

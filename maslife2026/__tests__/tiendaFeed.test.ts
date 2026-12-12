@@ -262,7 +262,7 @@ describe('diseño de la tienda: tema, logo, imágenes y asistente IA', () => {
     });
     expect(c.marca).toEqual({ logoUrl: FOTO, logoAltura: 64, mostrarNombre: false });
     expect(c.imagenes).toEqual({ banner: FOTO, banner2: '' }); // foto externa rechazada
-    expect(c.tema).toMatchObject({ colorPrimario: '#14532D', colorAcento: '#E8731C', fuenteTitulos: 'Lora', fuenteTexto: 'Manrope', radio: 'recto', espaciado: 'amplio', ancho: 'normal' });
+    expect(c.tema).toMatchObject({ colorPrimario: '#14532D', colorAcento: '#E8731C', fuenteTitulos: 'Lora', fuenteTexto: 'Inter', radio: 'recto', espaciado: 'amplio', ancho: 'normal' });
     expect(c.secciones).toEqual({ categorias: false, banner2: true, beneficios: true, preguntas: true });
   });
 

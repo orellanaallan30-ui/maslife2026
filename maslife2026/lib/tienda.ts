@@ -31,7 +31,7 @@ export const CONTENIDO_POR_DEFECTO: ContenidoTienda = {
   banner2: { titulo: 'Arma tu pedido y', destacado: 'recíbelo en casa', bajada: 'Elige tus productos y te avisamos por correo cuando tu pedido salga.', boton: 'Comprar ahora' },
   marca: { logoUrl: '', logoAltura: 40, mostrarNombre: true },
   imagenes: { banner: '', banner2: '' },
-  tema: { colorPrimario: '#0B4F5C', colorAcento: '#E8731C', colorSuave: '#E6F2F1', fuenteTitulos: 'Fraunces', fuenteTexto: 'Manrope', radio: 'redondeado', espaciado: 'normal', ancho: 'normal' },
+  tema: { colorPrimario: '#0B4F5C', colorAcento: '#E8731C', colorSuave: '#E6F2F1', fuenteTitulos: 'Montserrat', fuenteTexto: 'Inter', radio: 'redondeado', espaciado: 'normal', ancho: 'normal' },
   secciones: { categorias: true, banner2: true, beneficios: true, preguntas: true },
 };
 export function contenidoConDefectos(c?: Partial<ContenidoTienda> | null): ContenidoTienda {

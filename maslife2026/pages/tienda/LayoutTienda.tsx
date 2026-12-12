@@ -20,8 +20,9 @@ export const C = {
   mentaClara: 'color-mix(in srgb, var(--t-suave, #E6F2F1) 50%, white)',
   crema: '#F7F4EF', tinta: '#0F172A',
 };
-export const SANS = { fontFamily: "var(--t-texto, 'Manrope'), system-ui, sans-serif" };
-export const SERIF = { fontFamily: "var(--t-titulos, 'Fraunces'), Georgia, serif" };
+export const SANS = { fontFamily: "var(--t-texto, 'Inter'), system-ui, sans-serif" };
+/** Fuente de títulos (Montserrat por defecto). Conserva el nombre SERIF por compatibilidad. */
+export const SERIF = { fontFamily: "var(--t-titulos, 'Montserrat'), Arial, sans-serif", fontWeight: 800, letterSpacing: '-0.01em' } as const;
 
 // Ajustes globales del diseño, limitados a la tienda (bordes, márgenes y ancho).
 const ESTILOS_TEMA = `
@@ -37,7 +38,7 @@ const ESTILOS_TEMA = `
 .tienda-raiz[data-espaciado=amplio] .t-sec { padding-top: 5rem; }
 .tienda-raiz[data-ancho=amplio] .max-w-6xl { max-width: 80rem; }
 `;
-const FUENTES_CARGADAS = new Set(['Fraunces', 'Manrope', 'Inter']); // ya vienen en index.html
+const FUENTES_CARGADAS = new Set(['Fraunces', 'Manrope', 'Inter', 'Montserrat']); // ya vienen en index.html
 
 /** Carga desde Google Fonts las fuentes elegidas que aún no están en la página. */
 function cargarFuentes(fuentes: string[]) {
@@ -71,7 +72,7 @@ function useIconoTienda(): void {
 }
 
 /** Franja superior: si solo se despacha a una región y gratis, lo dice; si no, mensaje general. */
-function useTextoEnvio(): string {
+export function useTextoEnvio(): string {
   const [regiones, setRegiones] = useState<Array<{ nombre: string; envio: number }>>(() => (catalogoEnCache()?.regiones as any) || []);
   useEffect(() => { cargarCatalogo().then(c => setRegiones((c?.regiones as any) || [])).catch(() => { /* mensaje general */ }); }, []);
   const titulo = (t: string) => t.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
@@ -136,6 +137,7 @@ const useUnidades = () => {
 /** Carrito lateral: se abre al agregar un producto, sin salir de la página. */
 const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ abierto, cerrar }) => {
   const navigate = useNavigate();
+  const textoEnvio = useTextoEnvio();
   const [items, setItems] = useState<ItemCarrito[]>(leerCarrito);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(catalogoEnCache);
   const panel = useRef<HTMLDivElement>(null);
@@ -204,7 +206,7 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
         {lineas.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-4">
             <div className="flex justify-between text-base"><span className="text-slate-600">Subtotal</span><span className="font-extrabold text-slate-900">{clp(subtotal)}</span></div>
-            <p className="mt-1 text-xs text-slate-500">El envío se calcula según tu región en el siguiente paso.</p>
+            <p className="mt-1 text-xs text-slate-500">{textoEnvio.startsWith('Envío gratis') ? `${textoEnvio}.` : 'El envío se calcula según tu región en el siguiente paso.'}</p>
             <button onClick={() => { cerrar(); navigate('/tienda/checkout'); }}
               className="mt-4 w-full rounded-full px-6 py-4 text-base font-extrabold text-white" style={{ background: C.petroleo }}>
               Ir a pagar
@@ -275,7 +277,7 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
         </div>
       </div>
 
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <Logotipo />
           <Buscador className="mx-6 hidden flex-1 lg:flex" />
