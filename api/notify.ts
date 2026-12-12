@@ -163,7 +163,8 @@ const INFO_BOX = `background-color:${SURFACE_TEAL};border-radius:12px;padding:20
 //
 // Va SIEMPRE con `alt`: Outlook y Gmail bloquean las imágenes de remitentes
 // desconocidos, y sin eso la cabecera llega decapitada.
-const LOGO_URL = `${(process.env.PUBLIC_BASE_URL || 'https://clinicamaslife.cl').replace(/\/$/, '')}/logo-email.png`;
+const BASE_PUBLICA = (process.env.PUBLIC_BASE_URL || 'https://clinicamaslife.cl').replace(/\/$/, '');
+const LOGO_URL = `${BASE_PUBLICA}/logo-email.png`;
 // El PNG mide 344×204. Mostrado a 172×102 queda a densidad 2× exacta: nítido en
 // pantallas retina sin regenerar el archivo. A los 210px anteriores estaba a
 // 1,64× y los biseles se veían blandos.
@@ -312,7 +313,13 @@ function emailShell(opts: {
    * blanca tenga que contenerlo todo. HTML de confianza, no de usuario.
    */
   bandas?: string;
+  /** 'tienda': logo y pie de Tienda Mas Life en vez de la agenda. */
+  marca?: 'tienda';
 }): string {
+  const tienda = opts.marca === 'tienda';
+  const logo = tienda
+    ? { url: `${BASE_PUBLICA}/tienda/logo-email-tienda.png`, w: 172, h: 70, alt: 'Tienda Mas Life' }
+    : { url: LOGO_URL, w: LOGO_W, h: LOGO_H, alt: 'Clínica Mas Life · Agenda Online' };
   // El año iba escrito a mano. Se calcula en hora de Chile porque Vercel corre
   // en UTC: el 31 de diciembre a las 21:00 en Santiago ya es 1 de enero en UTC.
   // Y va DENTRO de la función, no como constante de módulo: un lambda tibio que
@@ -388,9 +395,9 @@ function emailShell(opts: {
 
         <tr>
           <td class="ml-plate ml-pad" align="center" bgcolor="${SURFACE}" style="background-color:${SURFACE};padding:26px 32px 18px;">
-            <img src="${LOGO_URL}" width="${LOGO_W}" height="${LOGO_H}" alt="Clínica Mas Life · Agenda Online"
-                 style="display:block;margin:0 auto;width:${LOGO_W}px;height:${LOGO_H}px;max-width:60%;border:0;background-color:${SURFACE};font-family:${FONT_SANS};font-size:19px;line-height:26px;font-weight:800;color:${BRAND_TEAL_INK};text-decoration:none;">
-            <div style="font-family:${FONT_SANS};color:${INK_MUTED};font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;padding-top:10px;">clinicamaslife.cl</div>
+            <img src="${logo.url}" width="${logo.w}" height="${logo.h}" alt="${logo.alt}"
+                 style="display:block;margin:0 auto;width:${logo.w}px;height:${logo.h}px;max-width:60%;border:0;background-color:${SURFACE};font-family:${FONT_SANS};font-size:19px;line-height:26px;font-weight:800;color:${BRAND_TEAL_INK};text-decoration:none;">
+            <div style="font-family:${FONT_SANS};color:${INK_MUTED};font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;padding-top:10px;">${tienda ? 'clinicamaslife.cl/tienda' : 'clinicamaslife.cl'}</div>
           </td>
         </tr>
         <tr><td style="padding:0 32px;"><div style="height:1px;line-height:1px;font-size:0;background-color:${BORDER};">&nbsp;</div></td></tr>
@@ -407,8 +414,8 @@ ${opts.bandas || ''}
 
         <tr>
           <td class="ml-foot ml-pad" align="center" bgcolor="${SURFACE_SOFT}" style="background-color:${SURFACE_SOFT};border-top:1px solid ${BORDER};padding:22px 32px 24px;border-radius:0 0 15px 15px;">
-            <div class="ml-foot-ink" style="font-family:${FONT_SANS};font-size:15px;line-height:22px;font-weight:800;color:${INK};letter-spacing:-0.2px;">Clínica Mas Life</div>
-            <div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:12px;line-height:18px;color:${INK_MUTED};padding-top:4px;">Agenda online para profesionales de la salud</div>
+            <div class="ml-foot-ink" style="font-family:${FONT_SANS};font-size:15px;line-height:22px;font-weight:800;color:${INK};letter-spacing:-0.2px;">${tienda ? 'Tienda Mas Life' : 'Clínica Mas Life'}</div>
+            <div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:12px;line-height:18px;color:${INK_MUTED};padding-top:4px;">${tienda ? 'Suplementos con despacho a todo Chile' : 'Agenda online para profesionales de la salud'}</div>
             ${opts.footerExtra ? `<div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:11px;line-height:17px;color:${INK_MUTED};padding-top:10px;">${opts.footerExtra}</div>` : ''}
             <div class="ml-foot-muted" style="font-family:${FONT_SANS};font-size:11px;line-height:17px;color:${INK_MUTED};padding-top:10px;">© ${year} Clínica Mas Life · Todos los derechos reservados.</div>
           </td>
@@ -735,20 +742,54 @@ export function shopNuevoPedidoHtml(p: {
   items: Array<{ nombre: string; cantidad: number; precio_unitario: number }>; envio: number; total: number; orderId: string;
 }): string {
   return emailShell({
+    marca: 'tienda',
     kicker: 'Tienda',
-    title: 'Nuevo pedido pagado',
+    title: 'Tienes un nuevo pedido en Tienda Mas Life',
     subtitle: `${p.items.reduce((a, i) => a + i.cantidad, 0)} producto(s) · ${clpTienda(p.total)}`,
     preheader: `Pedido pagado de ${p.nombre}: prepara el despacho.`,
     bodyHtml: `
       <p style="color:#475569;font-size:15px;margin:0 0 8px;line-height:1.6;">Recibiste un pago en la tienda. Prepara el despacho y, cuando lo envíes, márcalo como enviado en el panel (Admin → Tienda) para avisarle al cliente.</p>
       ${tablaImportes([
         ...p.items.map(i => ({ l: `${i.cantidad} × ${i.nombre}`, v: clpTienda(i.precio_unitario * i.cantidad) })),
-        { l: 'Envío', v: clpTienda(p.envio) },
+        { l: 'Envío cobrado', v: p.envio > 0 ? clpTienda(p.envio) : 'Gratis' },
       ], { l: 'Total pagado', v: clpTienda(p.total) })}
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;"><strong>Despachar a:</strong> ${escapeHtml(p.nombre)}</p>
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;">${escapeHtml(p.direccion)}, ${escapeHtml(p.comuna)}, ${escapeHtml(p.region)}</p>
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;">Teléfono: ${escapeHtml(p.telefono)} · Correo: ${escapeHtml(p.email)}</p>
-      <p style="color:#94a3b8;font-size:12px;margin:16px 0 0;">Pedido ${escapeHtml(p.orderId)}</p>`,
+      <p style="color:#94a3b8;font-size:12px;margin:16px 0 0;">Pedido N° ${escapeHtml(numeroPedido(p.orderId))} (${escapeHtml(p.orderId)})</p>`,
+  });
+}
+
+/** Número corto del pedido para el cliente y para Rodrigo (primeros 8 caracteres del id). */
+export const numeroPedido = (orderId: string) => String(orderId).slice(0, 8).toUpperCase();
+
+/** Plazo que se le informa al cliente. Cámbialo aquí si cambia la operación. */
+export const PLAZO_DESPACHO = 'Preparamos tu pedido en 1 a 2 días hábiles. Cuando salga, te enviamos por correo el número de seguimiento para que veas la fecha de entrega.';
+
+/** Comprobante al cliente: compra confirmada con detalle, envío, total y plazo. */
+export function shopCompraConfirmadaHtml(p: {
+  nombre: string; direccion: string; comuna: string; region: string;
+  items: Array<{ nombre: string; cantidad: number; precio_unitario: number }>; envio: number; total: number; orderId: string; fecha: string;
+}): string {
+  const nombre = escapeHtml(String(p.nombre || '').split(' ')[0] || 'Hola');
+  const subtotal = p.items.reduce((a, i) => a + i.precio_unitario * i.cantidad, 0);
+  return emailShell({
+    marca: 'tienda',
+    kicker: 'Tu compra',
+    title: '¡Tu compra fue confirmada!',
+    subtitle: `Pedido N° ${escapeHtml(numeroPedido(p.orderId))} · ${escapeHtml(p.fecha)}`,
+    preheader: 'Recibimos tu pago. Este es el comprobante de tu pedido en Tienda Mas Life.',
+    bodyHtml: `
+      <p style="color:#334155;font-size:15px;margin:0 0 16px;">Hola <strong>${nombre}</strong>,</p>
+      <p style="color:#475569;font-size:15px;margin:0 0 8px;line-height:1.6;">Recibimos tu pago. Este es el detalle de tu compra:</p>
+      ${tablaImportes([
+        ...p.items.map(i => ({ l: `${i.cantidad} × ${i.nombre}${i.cantidad > 1 ? ` (${clpTienda(i.precio_unitario)} c/u)` : ''}`, v: clpTienda(i.precio_unitario * i.cantidad) })),
+        { l: 'Subtotal', v: clpTienda(subtotal) },
+        { l: 'Envío a domicilio', v: p.envio > 0 ? clpTienda(p.envio) : 'Gratis' },
+      ], { l: 'Total pagado', v: clpTienda(p.total) })}
+      <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;"><strong>Despacho a:</strong> ${escapeHtml(p.direccion)}, ${escapeHtml(p.comuna)}, ${escapeHtml(p.region)}</p>
+      <p style="color:#475569;font-size:14px;margin:0 0 16px;line-height:1.6;">${escapeHtml(PLAZO_DESPACHO)}</p>
+      <p style="color:#94a3b8;font-size:12px;margin:16px 0 0;line-height:1.6;">Guarda este correo como comprobante. ¿Dudas con tu pedido? Responde este correo o escribe a maslife@clinicamaslife.cl indicando el N° ${escapeHtml(numeroPedido(p.orderId))}.</p>`,
   });
 }
 
@@ -756,6 +797,7 @@ export function shopNuevoPedidoHtml(p: {
 export function shopEnviadoHtml(p: { nombre: string; transportista: string; tracking: string; url: string | null; items: Array<{ nombre: string; cantidad: number }> }): string {
   const nombre = escapeHtml(String(p.nombre || '').split(' ')[0] || 'Hola');
   return emailShell({
+    marca: 'tienda',
     kicker: 'Tu pedido',
     title: '¡Tu pedido va en camino!',
     subtitle: `${escapeHtml(p.transportista)} · seguimiento ${escapeHtml(p.tracking)}`,
@@ -1063,12 +1105,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.body?.action === 'shop-aviso') {
     if (!isInternalCall(req.headers)) return res.status(403).json({ error: 'No autorizado' });
     const { tipo, orderId } = req.body || {};
-    if (!ORDER_UUID_RE.test(String(orderId || '')) || !['nuevo-pedido', 'enviado'].includes(String(tipo))) {
+    if (!ORDER_UUID_RE.test(String(orderId || '')) || !['nuevo-pedido', 'confirmacion', 'enviado'].includes(String(tipo))) {
       return res.status(400).json({ error: 'Solicitud inválida' });
     }
     const { data: order } = await supabase
       .from('orders')
-      .select('tipo, status, buyer_name, buyer_email, customer_id, direccion, comuna, region, envio_monto, amount, transportista, tracking, url_seguimiento')
+      .select('tipo, status, buyer_name, buyer_email, customer_id, direccion, comuna, region, envio_monto, amount, transportista, tracking, url_seguimiento, paid_at, created_at')
       .eq('id', orderId).maybeSingle();
     if (!order || order.tipo !== 'tienda' || order.status !== 'pagado') return res.status(404).json({ error: 'Pedido no encontrado' });
     const { data: items } = await supabase.from('order_items').select('nombre, cantidad, precio_unitario').eq('order_id', orderId);
@@ -1082,13 +1124,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data: cli } = await supabase.from('shop_customers').select('telefono').eq('id', order.customer_id).maybeSingle();
         await enviarConReintento(() => sendEmail(
           RESEND_KEY, FROM, ADMIN_EMAIL,
-          cleanLine(`[Tienda] Pedido pagado de ${order.buyer_name} · ${clpTienda(order.amount)}`),
+          cleanLine(`Tienes un nuevo pedido en Tienda Mas Life · ${order.buyer_name} · ${clpTienda(order.amount)}`),
           shopNuevoPedidoHtml({
             nombre: String(order.buyer_name), email: String(order.buyer_email), telefono: String(cli?.telefono || '—'),
             direccion: String(order.direccion || ''), comuna: String(order.comuna || ''), region: String(order.region || ''),
             items: (items || []) as any, envio: Number(order.envio_monto) || 0, total: Number(order.amount) || 0, orderId: String(orderId),
           }),
         ), 'admin (pedido de la tienda)');
+      } else if (tipo === 'confirmacion') {
+        if (!EMAIL_RE.test(String(order.buyer_email))) return res.status(409).json({ error: 'Pedido sin correo' });
+        const fecha = new Date(order.paid_at || order.created_at || Date.now())
+          .toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Santiago' });
+        await enviarConReintento(() => sendEmail(
+          RESEND_KEY, FROM, String(order.buyer_email),
+          cleanLine(`Tu compra en Tienda Mas Life fue confirmada · Pedido N° ${numeroPedido(String(orderId))}`),
+          shopCompraConfirmadaHtml({
+            nombre: String(order.buyer_name), direccion: String(order.direccion || ''), comuna: String(order.comuna || ''),
+            region: String(order.region || ''), items: (items || []) as any, envio: Number(order.envio_monto) || 0,
+            total: Number(order.amount) || 0, orderId: String(orderId), fecha,
+          }),
+        ), 'cliente de la tienda (comprobante)');
       } else {
         if (!EMAIL_RE.test(String(order.buyer_email)) || !order.tracking) return res.status(409).json({ error: 'Pedido sin seguimiento' });
         await enviarConReintento(() => sendEmail(

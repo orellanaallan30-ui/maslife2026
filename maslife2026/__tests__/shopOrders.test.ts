@@ -258,18 +258,21 @@ describe('stock propio', () => {
 });
 
 describe('después del pago', () => {
-  it('descuenta stock en la BD y avisa a Rodrigo una sola vez', async () => {
+  it('descuenta stock en la BD y avisa a Rodrigo y al cliente una sola vez', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => { llamadas.push({ url, init }); return { ok: true, status: 200, text: async () => '' }; }));
     llamadas = [];
     const id = crypto.randomUUID();
-    expect(await shop.alPagarPedidoTienda(id)).toEqual({ descontado: true, avisado: true });
+    expect(await shop.alPagarPedidoTienda(id)).toEqual({ descontado: true, avisado: true, comprobante: true });
     expect(db.rpc).toEqual([{ name: 'shop_descontar_stock', args: { p_order: id } }]);
-    const aviso = llamadas.find(l => l.url.endsWith('/api/notify'))!;
-    expect(JSON.parse(aviso.init.body)).toEqual({ action: 'shop-aviso', tipo: 'nuevo-pedido', orderId: id });
-    expect(aviso.init.headers['x-agendamas-internal']).toBeTruthy();
+    const avisos = llamadas.filter(l => l.url.endsWith('/api/notify'));
+    expect(avisos.map(a => JSON.parse(a.init.body))).toEqual([
+      { action: 'shop-aviso', tipo: 'nuevo-pedido', orderId: id },
+      { action: 'shop-aviso', tipo: 'confirmacion', orderId: id },
+    ]);
+    expect(avisos.every(a => a.init.headers['x-agendamas-internal'])).toBe(true);
 
     db.rpcResult = false; llamadas = [];
-    expect(await shop.alPagarPedidoTienda(id)).toEqual({ descontado: false, avisado: false });
+    expect(await shop.alPagarPedidoTienda(id)).toEqual({ descontado: false, avisado: false, comprobante: false });
     expect(llamadas).toHaveLength(0);
   });
 

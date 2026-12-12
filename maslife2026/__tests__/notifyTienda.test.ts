@@ -72,6 +72,40 @@ describe('/api/notify action shop-aviso', () => {
     expect(enviados[0].html).not.toContain('<b>Pérez</b>');
   });
 
+  it('el asunto del aviso a Rodrigo dice que hay un nuevo pedido', async () => {
+    await llamar({ action: 'shop-aviso', tipo: 'nuevo-pedido', orderId: ORDER });
+    expect(enviados[0].subject).toMatch(/^Tienes un nuevo pedido en Tienda Mas Life/);
+  });
+
+  it('el comprobante va al comprador con detalle, envío, total y plazo', async () => {
+    const r = await llamar({ action: 'shop-aviso', tipo: 'confirmacion', orderId: ORDER, to: 'otro@mail.cl' });
+    expect(r.code).toBe(200);
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].to).toBe('ana@mail.cl');
+    expect(enviados[0].subject).toContain('Pedido N° 7A1C2A9E');
+    const h = enviados[0].html;
+    expect(h).toContain('2 × Magnesio 120 cápsulas ($8.995 c/u)');
+    expect(h).toContain('$17.990');
+    expect(h).toContain('$3.990');
+    expect(h).toContain('$21.980');
+    expect(h).toContain('PROVIDENCIA');
+    expect(h).toContain('días hábiles');
+    expect(h).not.toContain('<b>Pérez</b>');
+    expect(h).not.toContain('+56912345678');
+  });
+
+  it('el comprobante muestra envío gratis cuando no se cobró', async () => {
+    db.tables.orders[0].envio_monto = 0;
+    await llamar({ action: 'shop-aviso', tipo: 'confirmacion', orderId: ORDER });
+    expect(enviados[0].html).toContain('Gratis');
+  });
+
+  it('no manda comprobante de pedidos sin pagar', async () => {
+    db.tables.orders[0].status = 'pendiente';
+    expect((await llamar({ action: 'shop-aviso', tipo: 'confirmacion', orderId: ORDER })).code).toBe(404);
+    expect(enviados).toHaveLength(0);
+  });
+
   it('el aviso de despacho va al comprador y exige seguimiento', async () => {
     expect((await llamar({ action: 'shop-aviso', tipo: 'enviado', orderId: ORDER })).code).toBe(409);
     Object.assign(db.tables.orders[0], { transportista: 'Blue Express', tracking: 'BX123', url_seguimiento: 'https://www.bluex.cl/s?n=BX123' });

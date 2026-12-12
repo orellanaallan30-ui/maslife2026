@@ -449,7 +449,7 @@ export async function feedMeta(): Promise<string> {
 }
 
 /** Pide a /api/notify un aviso de la tienda. El destinatario lo decide notify desde la BD. */
-async function avisar(tipo: 'nuevo-pedido' | 'enviado', orderId: string): Promise<boolean> {
+async function avisar(tipo: 'nuevo-pedido' | 'confirmacion' | 'enviado', orderId: string): Promise<boolean> {
   try {
     const base = (process.env.PUBLIC_BASE_URL || 'https://clinicamaslife.cl').replace(/\/$/, '');
     const r = await fetch(`${base}/api/notify`, {
@@ -466,18 +466,19 @@ async function avisar(tipo: 'nuevo-pedido' | 'enviado', orderId: string): Promis
 }
 
 /**
- * Tras confirmarse el pago: descuenta el stock propio (una sola vez, en la BD) y
- * avisa a Rodrigo por correo. Lo llaman el webhook de MP y el retorno del checkout;
- * solo el primero que reclama el pedido envía el aviso.
+ * Tras confirmarse el pago: descuenta el stock propio (una sola vez, en la BD),
+ * avisa a Rodrigo y manda el comprobante al cliente. Lo llaman el webhook de MP y el
+ * retorno del checkout; solo el primero que reclama el pedido envía los correos.
  */
-export async function alPagarPedidoTienda(orderId: string): Promise<{ descontado: boolean; avisado: boolean }> {
+export async function alPagarPedidoTienda(orderId: string): Promise<{ descontado: boolean; avisado: boolean; comprobante: boolean }> {
   const { data, error } = await supabase.rpc('shop_descontar_stock', { p_order: orderId });
   if (error) {
     console.error('[shop] no se pudo descontar el stock de', orderId, error.message);
-    return { descontado: false, avisado: false };
+    return { descontado: false, avisado: false, comprobante: false };
   }
-  if (data !== true) return { descontado: false, avisado: false };
-  return { descontado: true, avisado: await avisar('nuevo-pedido', orderId) };
+  if (data !== true) return { descontado: false, avisado: false, comprobante: false };
+  const [avisado, comprobante] = await Promise.all([avisar('nuevo-pedido', orderId), avisar('confirmacion', orderId)]);
+  return { descontado: true, avisado, comprobante };
 }
 
 /** Rodrigo marca un pedido como despachado: guarda el seguimiento y avisa al cliente. */
