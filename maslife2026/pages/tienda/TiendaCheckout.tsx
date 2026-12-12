@@ -177,13 +177,6 @@ const TiendaCheckout: React.FC = () => {
                   <ErrorCampo id="err-address" texto={errores.address} />
                 </div>
               </Paso>
-
-              <Paso n={3} titulo="Pago">
-                <p className="text-sm text-slate-600">Al confirmar te llevamos al link de cobro, donde puedes pagar con el medio de pago que prefieras. Tus datos de pago no quedan guardados en nuestra tienda.</p>
-                <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
-                  {['Crédito', 'Débito', 'Visa', 'Mastercard'].map(m => <span key={m} className="rounded-lg border border-slate-200 px-3 py-1.5">{m}</span>)}
-                </div>
-              </Paso>
             </div>
 
             <aside className="space-y-4 lg:sticky lg:top-24">
