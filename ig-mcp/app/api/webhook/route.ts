@@ -1,6 +1,7 @@
 import { validMetaSignature } from "@/lib/auth";
 import { rpc } from "@/lib/db";
 import { privateReply, replyToComment } from "@/lib/instagram";
+import * as fb from "@/lib/facebook";
 
 export const dynamic = "force-dynamic";
 
@@ -29,30 +30,43 @@ export async function POST(req: Request) {
     return new Response("Firma inválida", { status: 401 });
   }
   const body = JSON.parse(raw);
-  if (body.object !== "instagram") return new Response("ok");
+  const esInstagram = body.object === "instagram";
+  const esFacebook = body.object === "page";
+  if (!esInstagram && !esFacebook) return new Response("ok");
 
   const rules = await rpc<any[]>("ig_list_rules", { p_only_active: true });
   if (!rules?.length) return new Response("ok");
 
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
-      if (change.field !== "comments") continue;
-      const c = change.value ?? {};
-      if (!c.id || !c.text) continue;
-      if (c.from?.id && c.from.id === process.env.IG_USER_ID) continue; // nuestros propios comentarios
+      const v = change.value ?? {};
+      let comment: { id: string; text: string; fromId?: string } | null = null;
 
-      const rule = rules.find((r) => matches(c.text, r.keyword));
+      if (esInstagram && change.field === "comments") {
+        if (v.from?.id && v.from.id === process.env.IG_USER_ID) continue; // nuestros propios comentarios
+        comment = { id: v.id, text: v.text, fromId: v.from?.id };
+      } else if (esFacebook && change.field === "feed" && v.item === "comment" && v.verb === "add") {
+        if (v.from?.id && v.from.id === process.env.FB_PAGE_ID?.trim()) continue; // la página comentando
+        comment = { id: v.comment_id, text: v.message, fromId: v.from?.id };
+      }
+      if (!comment?.id || !comment.text) continue;
+
+      const rule = rules.find((r) => matches(comment.text, r.keyword));
       if (!rule) continue;
 
       // Deduplicar: Meta puede reenviar el mismo evento.
-      const nuevo = await rpc<boolean>("ig_mark_processed", { p_comment_id: c.id, p_rule_id: rule.id });
+      const nuevo = await rpc<boolean>("ig_mark_processed", { p_comment_id: comment.id, p_rule_id: rule.id });
       if (!nuevo) continue;
 
       try {
-        if (rule.dm_message) await privateReply(c.id, rule.dm_message);
-        if (rule.public_reply) await replyToComment(c.id, rule.public_reply);
+        // La respuesta privada usa el mismo endpoint de la página en ambas redes.
+        if (rule.dm_message) await privateReply(comment.id, rule.dm_message);
+        if (rule.public_reply) {
+          if (esInstagram) await replyToComment(comment.id, rule.public_reply);
+          else await fb.replyToComment(comment.id, rule.public_reply);
+        }
       } catch (e: any) {
-        await rpc("ig_processed_error", { p_comment_id: c.id, p_error: String(e?.message ?? e) });
+        await rpc("ig_processed_error", { p_comment_id: comment.id, p_error: String(e?.message ?? e) });
       }
     }
   }

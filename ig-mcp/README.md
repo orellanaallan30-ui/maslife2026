@@ -1,7 +1,7 @@
-# Más Life · Instagram MCP
+# Más Life · Instagram + Facebook MCP
 
-Servidor MCP propio para que Claude maneje el Instagram de **@clinicamaslife** usando la
-Graph API oficial de Meta. Next.js en Vercel + Supabase.
+Servidor MCP propio para que Claude maneje el Instagram de **@clinicamaslife** y la página de
+Facebook **Clínica mas Life** (con Messenger) usando la Graph API oficial de Meta. Next.js en Vercel + Supabase.
 
 ## Qué puede hacer Claude con él
 
@@ -13,7 +13,11 @@ Graph API oficial de Meta. Next.js en Vercel + Supabase.
 | Programar | `programar_publicacion`, `listar_programadas`, `cancelar_programada` |
 | Comentarios | `listar_comentarios`, `responder_comentario`, `ocultar_comentario` |
 | Mensajes | `respuesta_privada`, `listar_conversaciones`, `enviar_mensaje` |
-| Palabra clave | `crear_regla_palabra_clave`, `listar_reglas`, `activar_regla` |
+| Palabra clave | `crear_regla_palabra_clave`, `listar_reglas`, `activar_regla` (aplican a Instagram y Facebook) |
+| Facebook | `fb_pagina`, `fb_listar_publicaciones`, `fb_listar_programadas`, `fb_estadisticas_pagina`, `fb_estadisticas_publicacion` |
+| Facebook: publicar | `fb_publicar_texto`, `fb_publicar_imagen`, `fb_publicar_video` (con `publicar_en` opcional para programar) |
+| Facebook: comentarios | `fb_listar_comentarios`, `fb_responder_comentario`, `fb_ocultar_comentario`, `fb_respuesta_privada` |
+| Messenger | `fb_listar_conversaciones`, `fb_enviar_mensaje` |
 
 Todo lo que publica o escribe a otra persona exige `confirmado: true`: Claude tiene que
 mostrarte el texto y el archivo antes. Las reglas de palabra clave, una vez creadas,
@@ -65,6 +69,14 @@ En la app de Meta → Webhooks → Instagram:
 - URL: `https://TU-PROYECTO.vercel.app/api/webhook`
 - Token de verificación: el valor de `WEBHOOK_VERIFY_TOKEN`
 - Suscríbete al campo `comments`.
+
+Para Facebook, en la misma app → Webhooks → **Page**, con la misma URL y token:
+- Suscríbete al campo `feed` (comentarios de la página) y, si quieres, `messages`.
+- En Messenger → Configuración de la API, paso 2, pulsa **Agregar suscripciones** en la página
+  Clínica mas Life y marca `feed`.
+
+Permisos del token de página para Facebook: `pages_read_engagement`, `pages_manage_posts`,
+`pages_manage_engagement`, `pages_messaging` y `read_insights`.
 
 Necesita el permiso `pages_manage_metadata` y que `META_APP_SECRET` esté en Vercel.
 

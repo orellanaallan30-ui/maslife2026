@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isAuthorized } from "@/lib/auth";
 import { rpc } from "@/lib/db";
 import * as ig from "@/lib/instagram";
+import * as fb from "@/lib/facebook";
 
 export const maxDuration = 60;
 
@@ -268,6 +269,134 @@ const handler = createMcpHandler(
           });
           return rows?.[0] ?? rows;
         }),
+    );
+
+    // ---------- Facebook: página Clínica mas Life ----------
+    const publicarEn = z
+      .string()
+      .optional()
+      .describe("Opcional: fecha ISO con zona horaria para programarla (10 min a 30 días), ej. 2026-12-20T19:00:00-03:00");
+
+    server.tool("fb_pagina", "Datos de la página de Facebook: seguidores, me gusta, descripción.", {}, () =>
+      run(() => fb.getPage()),
+    );
+
+    server.tool(
+      "fb_listar_publicaciones",
+      "Últimas publicaciones de la página de Facebook con reacciones, comentarios y compartidos.",
+      { limite: z.number().int().min(1).max(50).default(10) },
+      ({ limite }) => run(() => fb.listPosts(limite)),
+    );
+
+    server.tool("fb_listar_programadas", "Publicaciones de Facebook programadas que aún no salen.", {}, () =>
+      run(() => fb.listScheduledPosts()),
+    );
+
+    server.tool(
+      "fb_estadisticas_pagina",
+      "Estadísticas de la página de Facebook. Las métricas disponibles cambian según la versión de la API.",
+      {
+        metricas: z.string().default("page_impressions_unique,page_post_engagements,page_follows,page_views_total"),
+        periodo: z.enum(["day", "week", "days_28"]).default("day"),
+        desde: z.string().optional().describe("Fecha ISO de inicio"),
+        hasta: z.string().optional().describe("Fecha ISO de término"),
+      },
+      ({ metricas, periodo, desde, hasta }) =>
+        run(() =>
+          fb.pageInsights({
+            metrics: metricas,
+            period: periodo,
+            since: desde ? Math.floor(Date.parse(desde) / 1000) : undefined,
+            until: hasta ? Math.floor(Date.parse(hasta) / 1000) : undefined,
+          }),
+        ),
+    );
+
+    server.tool(
+      "fb_estadisticas_publicacion",
+      "Estadísticas de una publicación de Facebook.",
+      {
+        post_id: z.string(),
+        metricas: z.string().default("post_impressions_unique,post_clicks,post_reactions_by_type_total"),
+      },
+      ({ post_id, metricas }) => run(() => fb.postInsights(post_id, metricas)),
+    );
+
+    server.tool(
+      "fb_publicar_texto",
+      "Publica un texto (con enlace opcional) en la página de Facebook, ahora o programado.",
+      {
+        mensaje: z.string().min(1).max(5000),
+        enlace: z.string().url().optional(),
+        publicar_en: publicarEn,
+        confirmado,
+      },
+      ({ mensaje, enlace, publicar_en }) =>
+        run(() => fb.publishText({ message: mensaje, link: enlace, publishAt: publicar_en })),
+    );
+
+    server.tool(
+      "fb_publicar_imagen",
+      "Publica una foto en la página de Facebook, ahora o programada.",
+      { imagen_url: publicUrl, texto: z.string().max(5000).optional(), publicar_en: publicarEn, confirmado },
+      ({ imagen_url, texto, publicar_en }) =>
+        run(() => fb.publishPhoto({ imageUrl: imagen_url, caption: texto, publishAt: publicar_en })),
+    );
+
+    server.tool(
+      "fb_publicar_video",
+      "Publica un video en la página de Facebook, ahora o programado.",
+      {
+        video_url: publicUrl,
+        texto: z.string().max(5000).optional(),
+        titulo: z.string().max(255).optional(),
+        publicar_en: publicarEn,
+        confirmado,
+      },
+      ({ video_url, texto, titulo, publicar_en }) =>
+        run(() => fb.publishVideo({ videoUrl: video_url, description: texto, title: titulo, publishAt: publicar_en })),
+    );
+
+    server.tool(
+      "fb_listar_comentarios",
+      "Comentarios de una publicación de Facebook (o respuestas de un comentario).",
+      { id: z.string().describe("ID de la publicación o del comentario"), limite: z.number().int().min(1).max(100).default(50) },
+      ({ id, limite }) => run(() => fb.listComments(id, limite)),
+    );
+
+    server.tool(
+      "fb_responder_comentario",
+      "Responde públicamente a un comentario en Facebook.",
+      { comment_id: z.string(), mensaje: z.string().min(1).max(2000), confirmado },
+      ({ comment_id, mensaje }) => run(() => fb.replyToComment(comment_id, mensaje)),
+    );
+
+    server.tool(
+      "fb_ocultar_comentario",
+      "Oculta o vuelve a mostrar un comentario en Facebook (spam, ofensivo).",
+      { comment_id: z.string(), ocultar: z.boolean().default(true) },
+      ({ comment_id, ocultar }) => run(() => fb.setCommentHidden(comment_id, ocultar)),
+    );
+
+    server.tool(
+      "fb_respuesta_privada",
+      "Envía un mensaje por Messenger a quien comentó en Facebook (una vez por comentario, dentro de 7 días).",
+      { comment_id: z.string(), mensaje: z.string().min(1).max(1000), confirmado },
+      ({ comment_id, mensaje }) => run(() => fb.privateReply(comment_id, mensaje)),
+    );
+
+    server.tool(
+      "fb_listar_conversaciones",
+      "Últimas conversaciones de Messenger de la página.",
+      { limite: z.number().int().min(1).max(25).default(10) },
+      ({ limite }) => run(() => fb.listConversations(limite)),
+    );
+
+    server.tool(
+      "fb_enviar_mensaje",
+      "Responde por Messenger. Solo funciona si la persona escribió en las últimas 24 h.",
+      { psid: z.string().describe("ID de la persona en la conversación de Messenger"), mensaje: z.string().min(1).max(1000), confirmado },
+      ({ psid, mensaje }) => run(() => fb.sendMessage(psid, mensaje)),
     );
 
     server.tool("listar_reglas", "Reglas de palabra clave activas e inactivas.", {}, () =>
