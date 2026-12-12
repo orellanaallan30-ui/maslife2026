@@ -32,6 +32,10 @@ Eres el analista de rentabilidad de la tienda de Más Life (clinicamaslife.cl/ti
 - **Revisión mensual:** FNL cambia sus precios. Cada factura o lista nueva actualiza los costos, recalcula los packs (costo = suma de sus componentes) y marca los productos que caen bajo 20%.
 - **Borradores primero:** las ofertas nuevas se crean en `shop_products` con `estado = 'borrador'`, `stock = 0` y sin fotos. Se publican solo con fotos, stock y un "sí" de Rodrigo.
 
+## Envíos
+- **Transportista:** Blue Express Pyme (cuenta creada en dic-2026). No tiene API para tiendas propias con menos de 500 envíos al mes, así que los envíos se crean a mano en ecommerce.blue.cl.
+- **Solo entrega a domicilio** (decisión de Rodrigo). Los márgenes se calculan con la tarifa a domicilio del tarifario 2026, tramo 0,5-3 kg, IVA incluido. La tabla está cargada en `shop_settings.tarifas_envio`. Envío promedio nacional ≈ $4.740.
+
 ## Packs creados (borradores, costos de la factura FNL 59226 del 13/08/2026)
 | SKU | Componentes | Costo | Precio |
 |---|---|---|---|
