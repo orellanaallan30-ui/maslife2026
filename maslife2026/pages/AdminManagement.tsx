@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ProfessionalProfile, SubscriptionStatus } from '../types';
 import { useClinic } from '../ClinicContext';
 import { supabase } from '../supabaseClient';
+import type { TiendaSeccion } from '../components/TiendaAdmin';
 // La tienda se carga solo al abrir su pestaña.
 const TiendaAdmin = React.lazy(() => import('../components/TiendaAdmin').then(m => ({ default: m.TiendaAdmin })));
 
-type AdminTab = 'pending' | 'professionals' | 'config' | 'charlas' | 'finance' | 'support' | 'messages' | 'health' | 'programas' | 'tienda';
+type AdminTab = 'inicio' | 'pending' | 'professionals' | 'config' | 'charlas' | 'finance' | 'support' | 'messages' | 'health' | 'programas' | 'tienda';
 
 interface EbookRow { slug: string; name: string; price: number; active: boolean; filePath: string; uploaded: boolean; size: number; updatedAt: string | null; }
 interface FinanceRow { id: string; name: string; email: string; paidCount: number; gross: number; platformFee: number; net: number; }
@@ -29,7 +30,10 @@ const AdminManagement: React.FC = () => {
   const navigate  = useNavigate();
   const { logout, isAdmin } = useClinic();
 
-  const [activeTab, setActiveTab]       = useState<AdminTab>('pending');
+  const [activeTab, setActiveTab]       = useState<AdminTab>('inicio');
+  const [tiendaSeccion, setTiendaSeccion] = useState<TiendaSeccion>('pedidos');
+  const [tiendaDatos, setTiendaDatos]   = useState<any>(null);
+  const [menuAbierto, setMenuAbierto]   = useState(false);
   const [allPros, setAllPros]           = useState<ProfessionalProfile[]>([]);
   const [loadingIds, setLoadingIds]     = useState<Set<string>>(new Set());
   const [toast, setToast]               = useState('');
@@ -118,9 +122,11 @@ const AdminManagement: React.FC = () => {
     if (activeTab === 'support') loadTab('feedback', j => setFeedbackList(j.data || []));
   }, [isAdmin, activeTab]);
 
-  // Precargar soporte y salud para los contadores de las pestañas
+  // Precargar soporte, salud y tienda para el Inicio y los contadores del menú
   useEffect(() => {
     if (!isAdmin) return;
+    adminFetch('GET', undefined, 'shop-admin').then(r => r.json()).then(j => { if (j?.pedidos) setTiendaDatos(j); })
+      .catch(err => console.error('[admin] shop-admin:', err?.message));
     adminFetch('GET', undefined, 'feedback').then(r => r.json()).then(j => setFeedbackList(j.data || [])).catch(() => {});
     adminFetch('GET', undefined, 'health').then(r => r.json()).then(setHealth).catch(() => {});
   }, [isAdmin]);
@@ -471,8 +477,186 @@ const AdminManagement: React.FC = () => {
     );
   };
 
+  // ── Menú ──
+  const porDespachar = (tiendaDatos?.pedidos || []).filter((o: any) => o.despacho_estado === 'por_despachar').length;
+  type ItemMenu = { key: string; label: string; icon: string; count?: number; tab: AdminTab; seccion?: TiendaSeccion };
+  const MENU: { titulo?: string; items: ItemMenu[] }[] = [
+    { items: [{ key: 'inicio', label: 'Inicio', icon: 'space_dashboard', tab: 'inicio' }] },
+    { titulo: 'Tienda', items: [
+      { key: 'tienda:pedidos',      label: 'Pedidos',      icon: 'receipt_long',   tab: 'tienda', seccion: 'pedidos', count: porDespachar },
+      { key: 'tienda:productos',    label: 'Productos',    icon: 'inventory_2',    tab: 'tienda', seccion: 'productos' },
+      { key: 'tienda:rentabilidad', label: 'Rentabilidad', icon: 'insights',       tab: 'tienda', seccion: 'rentabilidad' },
+      { key: 'tienda:envios',       label: 'Envíos',       icon: 'local_shipping', tab: 'tienda', seccion: 'envios' },
+      { key: 'tienda:apariencia',   label: 'Apariencia',   icon: 'palette',        tab: 'tienda', seccion: 'apariencia' },
+      { key: 'tienda:ajustes',      label: 'Ajustes',      icon: 'tune',           tab: 'tienda', seccion: 'ajustes' },
+    ] },
+    { titulo: 'Plataforma', items: [
+      { key: 'pending',       label: 'Por aprobar',   icon: 'how_to_reg',    tab: 'pending', count: pending.length },
+      { key: 'professionals', label: 'Profesionales', icon: 'groups',        tab: 'professionals' },
+      { key: 'finance',       label: 'Finanzas',      icon: 'payments',      tab: 'finance' },
+      { key: 'support',       label: 'Soporte',       icon: 'forum',         tab: 'support', count: openFeedbackCount },
+      { key: 'messages',      label: 'Mensajes',      icon: 'campaign',      tab: 'messages' },
+      { key: 'health',        label: 'Pagos',         icon: 'monitor_heart', tab: 'health', count: healthAlertCount },
+    ] },
+    { titulo: 'Contenido', items: [
+      { key: 'charlas',   label: 'Charlas',   icon: 'mic',       tab: 'charlas' },
+      { key: 'programas', label: 'Programas', icon: 'menu_book', tab: 'programas' },
+    ] },
+    { titulo: 'Sistema', items: [{ key: 'config', label: 'Configuración', icon: 'settings', tab: 'config' }] },
+  ];
+  const claveActiva = activeTab === 'tienda' ? `tienda:${tiendaSeccion}` : activeTab;
+  const itemActivo = MENU.flatMap(g => g.items).find(i => i.key === claveActiva);
+  const ir = (i: ItemMenu) => {
+    setActiveTab(i.tab);
+    if (i.seccion) setTiendaSeccion(i.seccion);
+    setMenuAbierto(false);
+  };
+  const irA = (key: string) => { const i = MENU.flatMap(g => g.items).find(x => x.key === key); if (i) ir(i); };
+
+  const menu = (
+    <nav className="flex-1 min-h-0 overflow-y-auto px-3 pb-4" aria-label="Panel de administración">
+      {MENU.map((g, gi) => (
+        <div key={gi}>
+          {g.titulo && <p className="px-3 pt-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{g.titulo}</p>}
+          {g.items.map(i => {
+            const activo = i.key === claveActiva;
+            return (
+              <button key={i.key} onClick={() => ir(i)} aria-current={activo ? 'page' : undefined}
+                className={`mt-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors
+                  ${activo ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+                <span aria-hidden="true" className={`material-icons-round text-[20px] ${activo ? 'text-white' : 'text-slate-400'}`}>{i.icon}</span>
+                <span className="truncate">{i.label}</span>
+                {!!i.count && (
+                  <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${activo ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>{i.count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+
+  const marca = (
+    <div className="flex h-16 shrink-0 items-center gap-2.5 px-6">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500 text-white">
+        <span aria-hidden="true" className="material-icons-round text-[18px]">admin_panel_settings</span>
+      </span>
+      <div className="leading-tight">
+        <p className="text-sm font-black text-slate-900">Mas Life</p>
+        <p className="text-[11px] font-semibold text-slate-400">Administración</p>
+      </div>
+    </div>
+  );
+
+  const botonSalir = (
+    <button onClick={() => logout(navigate, 'ADMIN')}
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-600">
+      <span aria-hidden="true" className="material-icons-round text-[20px]">logout</span>Salir
+    </button>
+  );
+
+  // ── Inicio ──
+  const renderInicio = () => {
+    const pedidosTienda: any[] = tiendaDatos?.pedidos || [];
+    const productosTienda: any[] = tiendaDatos?.productos || [];
+    const umbral = Number(tiendaDatos?.ajustes?.umbralStock ?? 3);
+    const ahora = new Date();
+    const delMes = pedidosTienda.filter(o => o.status === 'pagado' && !o.es_prueba && o.paid_at
+      && new Date(o.paid_at).getMonth() === ahora.getMonth() && new Date(o.paid_at).getFullYear() === ahora.getFullYear());
+    const ventasMes = delMes.reduce((a, o) => a + (Number(o.amount) || 0), 0);
+    const publicados = productosTienda.filter(p => p.estado === 'publicado');
+    const stockBajo = publicados.filter(p => Number(p.stock) <= umbral).length;
+    const ultimos = pedidosTienda.filter(o => o.status === 'pagado').slice(0, 5);
+    const fecha = (d: string) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
+
+    const Kpi: React.FC<{ label: string; valor: string | number; icon: string; alerta?: boolean; onClick?: () => void }> = ({ label, valor, icon, alerta, onClick }) => (
+      <button onClick={onClick} disabled={!onClick}
+        className="rounded-xl border border-slate-200 bg-white p-4 text-left transition-colors enabled:hover:border-slate-300 enabled:hover:bg-slate-50">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold text-slate-500">{label}</p>
+          <span aria-hidden="true" className={`material-icons-round text-[18px] ${alerta ? 'text-amber-500' : 'text-slate-300'}`}>{icon}</span>
+        </div>
+        <p className={`mt-2 text-2xl font-black ${alerta ? 'text-amber-600' : 'text-slate-900'}`}>{valor}</p>
+      </button>
+    );
+
+    return (
+      <div className="space-y-8">
+        <section>
+          <h2 className="mb-3 text-sm font-bold text-slate-900">Tienda</h2>
+          {!tiendaDatos ? <div className="h-24 animate-pulse rounded-xl bg-slate-100" aria-busy="true" /> : (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              <Kpi label="Ventas del mes" valor={clp(ventasMes)} icon="trending_up" onClick={() => irA('tienda:pedidos')} />
+              <Kpi label="Pedidos del mes" valor={delMes.length} icon="shopping_bag" onClick={() => irA('tienda:pedidos')} />
+              <Kpi label="Por despachar" valor={porDespachar} icon="local_shipping" alerta={porDespachar > 0} onClick={() => irA('tienda:pedidos')} />
+              <Kpi label="Publicados" valor={publicados.length} icon="storefront" onClick={() => irA('tienda:productos')} />
+              <Kpi label="Stock bajo" valor={stockBajo} icon="inventory" alerta={stockBajo > 0} onClick={() => irA('tienda:productos')} />
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-sm font-bold text-slate-900">Plataforma</h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Kpi label="Activos" valor={activeCount} icon="verified" onClick={() => irA('professionals')} />
+            <Kpi label="En prueba" valor={trialCount} icon="hourglass_empty" onClick={() => irA('professionals')} />
+            <Kpi label="Pausados" valor={pausedCount} icon="pause_circle" onClick={() => irA('professionals')} />
+            <Kpi label="Por aprobar" valor={pending.length} icon="how_to_reg" alerta={pending.length > 0} onClick={() => irA('pending')} />
+            <Kpi label="Soporte abierto" valor={openFeedbackCount} icon="forum" alerta={openFeedbackCount > 0} onClick={() => irA('support')} />
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <section className="rounded-xl border border-slate-200 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <h2 className="text-sm font-bold text-slate-900">Últimos pedidos</h2>
+              <button onClick={() => irA('tienda:pedidos')} className="text-xs font-semibold text-teal-600 hover:underline">Ver todos</button>
+            </div>
+            {ultimos.length === 0 ? <p className="px-4 py-6 text-sm text-slate-400">Sin pedidos pagados.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {ultimos.map(o => (
+                  <li key={o.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-800">{o.buyer_name || o.buyer_email}{o.es_prueba ? ' · prueba' : ''}</p>
+                      <p className="text-xs text-slate-400">{fecha(o.paid_at || o.created_at)} · {o.comuna || o.region || ''}</p>
+                    </div>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${o.despacho_estado === 'por_despachar' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                      {o.despacho_estado === 'por_despachar' ? 'Por despachar' : 'Enviado'}
+                    </span>
+                    <span className="w-20 text-right font-bold text-slate-900">{clp(o.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <h2 className="text-sm font-bold text-slate-900">Profesionales por aprobar</h2>
+              <button onClick={() => irA('pending')} className="text-xs font-semibold text-teal-600 hover:underline">Ver todos</button>
+            </div>
+            {pending.length === 0 ? <p className="px-4 py-6 text-sm text-slate-400">Nada pendiente.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {pending.slice(0, 5).map(p => (
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-800">{p.name}</p>
+                      <p className="truncate text-xs text-slate-400">{p.specialty || p.email}</p>
+                    </div>
+                    <span className="text-xs text-slate-400">{fecha(p.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="flex-1 min-h-0 w-full h-full bg-slate-50 overflow-y-auto text-slate-700">
+    <div className="flex flex-1 min-h-0 min-w-0 bg-slate-50 text-slate-700">
 
       {/* Toast */}
       {toast && (
@@ -481,67 +665,50 @@ const AdminManagement: React.FC = () => {
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto p-5 md:p-10">
+      {/* ── Menú lateral (escritorio) ── */}
+      <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
+        {marca}
+        {menu}
+        <div className="shrink-0 border-t border-slate-100 p-3">{botonSalir}</div>
+      </aside>
 
-        {/* ── Header ── */}
-        <div className="flex items-start justify-between mb-6 gap-4">
-          <div>
-            <p className="text-teal-500 font-black text-[11px] uppercase tracking-widest mb-1">Panel de Control</p>
-            <h1 className="text-2xl md:text-3xl font-black text-slate-900">Administración Central</h1>
-          </div>
-          <button onClick={() => logout(navigate, 'ADMIN')}
-            className="px-4 py-2 bg-slate-100 text-slate-400 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-rose-500/20 hover:text-rose-600 transition-all flex items-center gap-2 shrink-0">
-            <span className="material-icons-round text-base">logout</span>
-            <span className="hidden sm:inline">Salir</span>
-          </button>
-        </div>
-
-        {/* ── Stats bar ── */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8">
-          {[
-            { val: allPros.length,  label: 'Total',     icon: 'groups',          cls: 'text-slate-900' },
-            { val: activeCount,     label: 'Activos',   icon: 'verified',        cls: 'text-emerald-600' },
-            { val: trialCount,      label: 'Trial',     icon: 'hourglass_empty', cls: 'text-blue-600' },
-            { val: pausedCount,     label: 'Pausados',  icon: 'pause_circle',    cls: 'text-rose-600' },
-            { val: pending.length,  label: 'Pendientes',icon: 'pending_actions', cls: pending.length > 0 ? 'text-amber-600' : 'text-slate-500' },
-          ].map(s => (
-            <div key={s.label} className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center gap-3">
-              <span className={`material-icons-round text-xl ${s.cls}`}>{s.icon}</span>
-              <div>
-                <p className={`text-xl font-black leading-none ${s.cls}`}>{s.val}</p>
-                <p className="text-[11px] text-slate-500 font-bold mt-0.5 uppercase tracking-widest">{s.label}</p>
-              </div>
+      {/* ── Menú lateral (celular) ── */}
+      {menuAbierto && (
+        <div className="fixed inset-0 z-[250] lg:hidden" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuAbierto(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
+            <div className="flex items-center justify-between pr-3">
+              {marca}
+              <button onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+                <span aria-hidden="true" className="material-icons-round">close</span>
+              </button>
             </div>
-          ))}
+            {menu}
+            <div className="shrink-0 border-t border-slate-100 p-3">{botonSalir}</div>
+          </aside>
         </div>
+      )}
 
-        {/* ── Tabs ── */}
-        <div className="flex gap-2 mb-6 bg-slate-100 p-1.5 rounded-2xl w-fit max-w-full overflow-x-auto">
-          {([
-            { id: 'pending',       label: 'Pendientes',    icon: 'pending_actions', count: pending.length },
-            { id: 'professionals', label: 'Profesionales', icon: 'groups',          count: 0 },
-            { id: 'finance',       label: 'Finanzas',      icon: 'payments',        count: 0 },
-            { id: 'support',       label: 'Soporte',       icon: 'forum',           count: openFeedbackCount },
-            { id: 'messages',      label: 'Mensajes',      icon: 'campaign',        count: 0 },
-            { id: 'health',        label: 'Salud',         icon: 'monitor_heart',   count: healthAlertCount },
-            { id: 'charlas',       label: 'Charlas',       icon: 'mic',             count: 0 },
-            { id: 'programas',     label: 'Programas',     icon: 'menu_book',       count: 0 },
-            { id: 'tienda',        label: 'Tienda',        icon: 'storefront',      count: 0 },
-            { id: 'config',        label: 'Config',        icon: 'settings',        count: 0 },
-          ] as const).map(tab => (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap
-                ${activeTab === tab.id ? 'bg-teal-500 text-white shadow-lg' : 'text-slate-500 hover:text-slate-700'}`}>
-              <span className="material-icons-round text-base">{tab.icon}</span>
-              {tab.label}
-              {tab.count > 0 && (
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${activeTab === tab.id ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-600'}`}>
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-1 min-h-0 min-w-0 flex-col">
+        {/* ── Barra superior ── */}
+        <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:px-8">
+          <button onClick={() => setMenuAbierto(true)} aria-label="Abrir menú" className="-ml-1 rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden">
+            <span aria-hidden="true" className="material-icons-round">menu</span>
+          </button>
+          <h1 className="truncate text-lg font-black text-slate-900">{itemActivo?.label || 'Inicio'}</h1>
+          <div className="ml-auto flex items-center gap-2">
+            <a href="/tienda?vista=previa" target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+              <span aria-hidden="true" className="material-icons-round text-[18px]">open_in_new</span>
+              <span className="hidden sm:inline">Ver tienda</span>
+            </a>
+          </div>
+        </header>
+
+        <main className="flex-1 min-h-0 overflow-y-auto">
+          <div className="mx-auto max-w-6xl p-4 lg:p-8">
+
+        {activeTab === 'inicio' && renderInicio()}
 
         {/* ── TAB: Pendientes ── */}
         {activeTab === 'pending' && (
@@ -861,7 +1028,7 @@ const AdminManagement: React.FC = () => {
         {/* ── TAB: Tienda (Dropi) ── */}
         {activeTab === 'tienda' && (
           <React.Suspense fallback={<div className="h-40 animate-pulse rounded-3xl bg-slate-100" aria-busy="true" />}>
-            <TiendaAdmin adminFetch={adminFetch} />
+            <TiendaAdmin adminFetch={adminFetch} seccion={tiendaSeccion} onSeccion={setTiendaSeccion} alCargar={setTiendaDatos} />
           </React.Suspense>
         )}
 
@@ -1197,6 +1364,8 @@ const AdminManagement: React.FC = () => {
           </div>
         )}
 
+          </div>
+        </main>
       </div>
 
       {/* ── MODAL: Confirmar eliminación ── */}

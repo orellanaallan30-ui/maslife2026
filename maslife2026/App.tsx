@@ -244,6 +244,8 @@ const Navbar: React.FC<{ view: AppView; setView: (v: AppView) => void }> = ({ vi
   if (location.pathname.startsWith('/centro') || location.pathname.startsWith('/demo')) return null;
   // La tienda trae su propia cabecera (logotipo, carrito) y pie.
   if (location.pathname.startsWith('/tienda')) return null;
+  // El panel admin trae su propio menú lateral y barra superior.
+  if (location.pathname.startsWith('/admin/management')) return null;
 
   const isPublicView = isFullPublic;
 
@@ -660,9 +662,8 @@ const AppContent: React.FC = () => {
             <Route path="/demo/equipo"    element={<CentroEquipo />} />
           </Route>
           {/* Protegidas admin */}
-          <Route element={<AdminGuard><ProLayout /></AdminGuard>}>
-            <Route path="/admin/management" element={<AdminManagement />} />
-          </Route>
+          {/* El panel admin trae su propio menú lateral y barra superior. */}
+          <Route path="/admin/management" element={<AdminGuard><AdminManagement /></AdminGuard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

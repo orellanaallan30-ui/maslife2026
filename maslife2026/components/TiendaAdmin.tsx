@@ -36,6 +36,7 @@ const input = 'rounded-xl border-2 border-slate-200 px-3 py-2 text-sm outline-no
 const boton = 'rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest disabled:opacity-50';
 const TRANSPORTISTAS = ['Blue Express', 'Starken', 'Chilexpress', 'Correos de Chile', 'Urbano', 'Otro'];
 const PROPIO_VACIO = { nombre: '', categoria: 'suplementos', costo: '', stock: '', precio_manual: '', resolucion_sanitaria: '', descripcion: '', consumible: true, imagenes: [] as string[] };
+export type TiendaSeccion = Seccion;
 type Seccion = 'resumen' | 'pedidos' | 'productos' | 'rentabilidad' | 'envios' | 'apariencia' | 'ajustes';
 const SECCIONES: Array<{ id: Seccion; label: string; icono: string }> = [
   { id: 'resumen', label: 'Resumen', icono: 'dashboard' },
@@ -47,7 +48,13 @@ const SECCIONES: Array<{ id: Seccion; label: string; icono: string }> = [
   { id: 'ajustes', label: 'Ajustes', icono: 'tune' },
 ];
 
-export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }) => {
+/** Con `seccion` controlada (menú lateral del panel admin) se oculta la barra interna. */
+export const TiendaAdmin: React.FC<{
+  adminFetch: AdminFetch;
+  seccion?: Seccion;
+  onSeccion?: (s: Seccion) => void;
+  alCargar?: (datos: any) => void;
+}> = ({ adminFetch, seccion: seccionControlada, onSeccion, alCargar }) => {
   const [datos, setDatos] = useState<any>(null);
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const [ajustes, setAjustes] = useState<any>(null);
@@ -58,7 +65,9 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
   const [ocupado, setOcupado] = useState('');
   const [propio, setPropio] = useState(PROPIO_VACIO);
   const [envio, setEnvio] = useState<Record<string, { transportista: string; tracking: string; url: string }>>({});
-  const [seccion, setSeccion] = useState<Seccion>('resumen');
+  const [seccionLocal, setSeccionLocal] = useState<Seccion>('resumen');
+  const seccion = seccionControlada ?? seccionLocal;
+  const setSeccion = (s: Seccion) => { setSeccionLocal(s); onSeccion?.(s); };
 
   const llamar = async (method: string, body: object | undefined, action: string) => {
     const r = await adminFetch(method, body, action);
@@ -71,6 +80,7 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
     try {
       const j = await llamar('GET', undefined, 'shop-admin');
       setDatos(j);
+      alCargar?.(j);
       setAjustes({
         tiendaActiva: j.ajustes.tiendaActiva, margen: Math.round(j.ajustes.margen * 10000) / 100, comisionPct: Math.round(j.ajustes.comisionPct * 10000) / 100,
         umbralStock: j.ajustes.umbralStock, tarifasRegion: { ...j.ajustes.tarifasRegion },
@@ -192,8 +202,8 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
         </div>
       )}
 
-      {/* Sub-pestañas de la tienda (se desplazan en móvil) */}
-      <nav className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100/95 p-1 shadow-sm backdrop-blur" aria-label="Secciones de la tienda">
+      {/* Sub-pestañas de la tienda (se desplazan en móvil); el panel admin usa su menú lateral */}
+      {seccionControlada === undefined && <nav className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100/95 p-1 shadow-sm backdrop-blur" aria-label="Secciones de la tienda">
         {SECCIONES.map(t => (
           <button key={t.id} onClick={() => setSeccion(t.id)} aria-current={seccion === t.id ? 'page' : undefined}
             className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest ${seccion === t.id ? 'bg-white text-slate-900 shadow' : 'text-slate-500'}`}>
@@ -201,7 +211,7 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
             {t.id === 'pedidos' && porDespachar > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-[10px] text-white">{porDespachar}</span>}
           </button>
         ))}
-      </nav>
+      </nav>}
 
       {seccion === 'resumen' && (
         <section className={caja}>
