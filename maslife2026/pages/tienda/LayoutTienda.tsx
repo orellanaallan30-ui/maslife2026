@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useContenidoTienda, useEscucharEditor } from './useContenido';
-import { LogoMasLife } from './LogoMasLife';
 import {
   leerCarrito, cambiarCantidad, cargarCatalogo, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
   CATEGORIAS, type Catalogo, type ItemCarrito,
@@ -56,6 +55,16 @@ const REDES = [
 ];
 
 /** Logotipo en texto: evita cargar el PNG del logo (2 MB) en cada visita a la tienda. */
+/** Usa el símbolo oficial como ícono de pestaña mientras se navega la tienda. */
+function useIconoTienda(): void {
+  useEffect(() => {
+    const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"], link[rel="apple-touch-icon"]'));
+    const antes = links.map(l => l.href);
+    links.forEach(l => { l.href = l.rel === 'apple-touch-icon' ? '/tienda/icono-180.png' : (l.sizes?.value === '192x192' ? '/tienda/icono-192.png' : '/tienda/icono-32.png'); });
+    return () => { links.forEach((l, i) => { l.href = antes[i]; }); };
+  }, []);
+}
+
 /** Franja superior: si solo se despacha a una región y gratis, lo dice; si no, mensaje general. */
 function useTextoEnvio(): string {
   const [regiones, setRegiones] = useState<Array<{ nombre: string; envio: number }>>(() => (catalogoEnCache()?.regiones as any) || []);
@@ -79,7 +88,11 @@ const Logotipo: React.FC<{ claro?: boolean }> = ({ claro = false }) => {
   }
   return (
     <Link to="/tienda" className="flex items-center" aria-label="Tienda Mas Life, inicio">
-      <LogoMasLife alto={claro ? 44 : 38} claro={claro} />
+      {/* Logo oficial (fondo blanco): en el pie oscuro va sobre una placa blanca. */}
+      <span className={claro ? 'rounded-2xl bg-white px-3 py-2' : ''}>
+        <img src="/tienda/logo-tienda.webp" alt="Tienda Mas Life" width={397} height={160} decoding="async"
+          className="block w-auto" style={{ height: claro ? 52 : 54 }} />
+      </span>
     </Link>
   );
 };
@@ -207,6 +220,7 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
   useEffect(() => { setBuscando(false); }, [pathname, search]);
   useEscucharEditor();
   const textoEnvio = useTextoEnvio();
+  useIconoTienda();
   const { tema } = useContenidoTienda();
   useEffect(() => { cargarFuentes([tema.fuenteTitulos, tema.fuenteTexto]); }, [tema.fuenteTitulos, tema.fuenteTexto]);
   const variables = {
