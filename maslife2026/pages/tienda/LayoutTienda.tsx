@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useContenidoTienda, useEscucharEditor } from './useContenido';
+import { LogoMasLife } from './LogoMasLife';
 import {
   leerCarrito, cambiarCantidad, cargarCatalogo, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
   CATEGORIAS, type Catalogo, type ItemCarrito,
@@ -60,6 +61,7 @@ function useTextoEnvio(): string {
   const [regiones, setRegiones] = useState<Array<{ nombre: string; envio: number }>>(() => (catalogoEnCache()?.regiones as any) || []);
   useEffect(() => { cargarCatalogo().then(c => setRegiones((c?.regiones as any) || [])).catch(() => { /* mensaje general */ }); }, []);
   const titulo = (t: string) => t.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+  if (regiones.length >= 16 && regiones.every(r => Number(r.envio) === 0)) return 'Envío gratis a todo Chile';
   if (regiones.length === 1 && Number(regiones[0].envio) === 0) return `Envío gratis en la Región de ${titulo(regiones[0].nombre)}`;
   if (regiones.length > 0 && regiones.every(r => Number(r.envio) === 0)) return 'Envío gratis a domicilio';
   return 'Despacho a domicilio';
@@ -76,20 +78,14 @@ const Logotipo: React.FC<{ claro?: boolean }> = ({ claro = false }) => {
     );
   }
   return (
-  <Link to="/tienda" className="flex items-center gap-2" aria-label="Tienda Mas Life, inicio">
-    <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: claro ? '#fff' : C.petroleo }}>
-      <span className="h-3.5 w-3.5 rounded-full" style={{ background: C.naranja }} />
-    </span>
-    <span className="leading-none">
-      <span className="block text-xl font-semibold" style={{ ...SERIF, color: claro ? '#fff' : C.petroleo }}>Mas Life</span>
-      <span className={`block text-[10px] font-extrabold uppercase tracking-[0.18em] ${claro ? 'text-white/60' : 'text-slate-500'}`}>Tienda</span>
-    </span>
-  </Link>
+    <Link to="/tienda" className="flex items-center" aria-label="Tienda Mas Life, inicio">
+      <LogoMasLife alto={claro ? 44 : 38} claro={claro} />
+    </Link>
   );
 };
 
 /** Buscador y selector de categorías: llevan a /tienda?q=… o /tienda?cat=…, donde se filtra. */
-const Buscador: React.FC<{ className?: string }> = ({ className = '' }) => {
+const Buscador: React.FC<{ className?: string; autoFocus?: boolean }> = ({ className = '', autoFocus = false }) => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
@@ -97,16 +93,10 @@ const Buscador: React.FC<{ className?: string }> = ({ className = '' }) => {
   return (
     <form role="search" className={`flex min-w-0 items-center gap-2 ${className}`}
       onSubmit={e => { e.preventDefault(); navigate(q.trim() ? `/tienda?q=${encodeURIComponent(q.trim())}` : '/tienda'); }}>
-      <select aria-label="Categorías" value={params.get('cat') || ''}
-        onChange={e => navigate(e.target.value ? `/tienda?cat=${e.target.value}` : '/tienda')}
-        className="hidden lg:block appearance-none rounded-full border-0 bg-white py-2.5 pl-4 pr-9 text-sm font-bold text-slate-700 outline-none" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%230B4F5C' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E\")", backgroundRepeat: 'no-repeat', backgroundPosition: 'right 14px center' }}>
-        <option value="">Todas las categorías</option>
-        {Object.entries(CATEGORIAS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-      </select>
-      <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 py-2.5 focus-within:bg-white/20">
-        <span aria-hidden="true" className="material-icons-round text-lg text-white/80">search</span>
+      <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 focus-within:border-slate-400">
+        <span aria-hidden="true" className="material-icons-round text-lg text-slate-400">search</span>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar productos…" aria-label="Buscar productos"
-          className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm text-white shadow-none outline-none ring-0 placeholder:text-white/70 focus:border-0 focus:outline-none focus:ring-0" />
+          autoFocus={autoFocus} className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-sm text-slate-900 shadow-none outline-none ring-0 placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0" />
       </label>
     </form>
   );
@@ -212,7 +202,9 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
 export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string }> = ({ children, fondo = '#fff' }) => {
   const unidades = useUnidades();
   const [abierto, setAbierto] = useState(false);
-  const { pathname } = useLocation();
+  const [buscando, setBuscando] = useState(false);
+  const { pathname, search } = useLocation();
+  useEffect(() => { setBuscando(false); }, [pathname, search]);
   useEscucharEditor();
   const textoEnvio = useTextoEnvio();
   const { tema } = useContenidoTienda();
@@ -247,34 +239,28 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
           </span>
         </div>
       )}
-      <div className="px-4 py-2 text-center text-xs font-bold" style={{ background: C.menta, color: C.petroleo }}>
-        {textoEnvio} · Pago seguro con MercadoPago
+      <div className="flex items-center justify-center gap-2 px-4 py-2 text-center text-sm font-extrabold text-white" style={{ background: C.naranja }}>
+        <span aria-hidden="true" className="material-icons-round text-lg">local_shipping</span> {textoEnvio}
       </div>
 
-      <header className="sticky top-0 z-30 px-2 pt-2 lg:px-4" style={{ background: fondo }}>
-        <div className="mx-auto max-w-6xl">
-          {/* Bloque petróleo con el logo "recortado" en una pestaña clara, como en la referencia. */}
-          <div className="flex items-stretch">
-            <div className="flex items-center rounded-tl-3xl bg-white pr-6 pl-4 lg:pr-10" style={{ borderTopRightRadius: '1.5rem' }}>
-              <Logotipo />
-            </div>
-            <div className="flex flex-1 items-center gap-3 rounded-t-3xl px-3 py-3 lg:px-5" style={{ background: C.petroleo, borderTopLeftRadius: '1.5rem' }}>
-              <Buscador className="hidden lg:flex flex-1" />
-              <button onClick={() => setAbierto(true)} aria-label={`Abrir carrito, ${unidades} productos`}
-                className="relative ml-auto flex items-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold" style={{ color: C.petroleo }}>
-                <span aria-hidden="true" className="material-icons-round text-xl">shopping_bag</span>
-                <span className="hidden sm:inline text-sm">Carrito</span>
-                {unidades > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-black text-white" style={{ background: C.naranja }}>{unidades}</span>
-                )}
-              </button>
-            </div>
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+          <Logotipo />
+          <Buscador className="mx-6 hidden flex-1 lg:flex" />
+          <div className="ml-auto flex items-center gap-1">
+            <button onClick={() => setBuscando(b => !b)} aria-label="Buscar productos" className="flex h-11 w-11 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 lg:hidden">
+              <span aria-hidden="true" className="material-icons-round text-2xl">{buscando ? 'close' : 'search'}</span>
+            </button>
+            <button onClick={() => setAbierto(true)} aria-label={`Abrir carrito, ${unidades} productos`}
+              className="relative flex h-11 w-11 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100">
+              <span aria-hidden="true" className="material-icons-round text-2xl">shopping_bag</span>
+              {unidades > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-black text-white" style={{ background: C.naranja }}>{unidades}</span>
+              )}
+            </button>
           </div>
-          <div className="rounded-b-3xl px-3 pb-3 lg:hidden" style={{ background: C.petroleo }}>
-            <Buscador />
-          </div>
-          <div className="hidden lg:block h-3 rounded-b-3xl" style={{ background: C.petroleo }} />
         </div>
+        {buscando && <div className="px-4 pb-3 lg:hidden"><Buscador autoFocus /></div>}
       </header>
 
       <main className="flex-1">{children}</main>
@@ -309,6 +295,10 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
         </div>
       </footer>
 
+      <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp"
+        className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full shadow-lg shadow-slate-900/20" style={{ background: '#25D366' }}>
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.8 14.04c-.25.69-1.44 1.32-1.98 1.4-.51.08-1.15.11-1.86-.12-.43-.14-.98-.32-1.68-.62-2.96-1.28-4.9-4.27-5.04-4.47-.15-.2-1.2-1.6-1.2-3.05 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.39-.44.52-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.06 1.13 1.01 2.09 1.32 2.38 1.47.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.39-.25.66-.15.27.1 1.72.81 2.01.96.3.15.49.22.57.34.07.12.07.71-.18 1.4Z"/></svg>
+      </a>
       <CarritoLateral abierto={abierto} cerrar={cerrar} />
     </div>
   );

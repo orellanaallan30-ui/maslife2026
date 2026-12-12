@@ -17,10 +17,9 @@ const SUBTITULO: Record<Categoria, string> = {
 const ICONO: Record<Categoria, string> = { suplementos: 'medication', rehabilitacion: 'accessibility_new', salud: 'favorite', bienestar: 'spa' };
 
 const BENEFICIOS = [
-  { icono: 'lock', titulo: 'Pago seguro', texto: 'Pagas con MercadoPago. No guardamos los datos de tu tarjeta.' },
-  { icono: 'local_shipping', titulo: 'Despacho con seguimiento', texto: 'Te enviamos por correo el número de seguimiento.' },
-  { icono: 'verified', titulo: 'Productos originales', texto: 'Envases sellados, directo del laboratorio. Nada a granel.' },
-  { icono: 'chat', titulo: 'Te atendemos por WhatsApp', texto: 'Resolvemos tus dudas antes y después de comprar.' },
+  { icono: 'local_shipping', titulo: 'Envío gratis', texto: 'A domicilio, con número de seguimiento.' },
+  { icono: 'verified', titulo: 'Productos originales', texto: 'Envases sellados de laboratorio.' },
+  { icono: 'chat', titulo: 'Atención por WhatsApp', texto: 'Te ayudamos antes y después de comprar.' },
 ];
 
 // Respuestas basadas en los términos de la tienda (/tienda/terminos).
@@ -51,13 +50,12 @@ const Tarjeta: React.FC<{ p: ProductoTienda; prioridad: boolean }> = ({ p, prior
         {p.agotado && <span className="absolute right-3 top-3 rounded-lg bg-slate-700 px-2.5 py-1 text-xs font-extrabold text-white">Agotado</span>}
       </Link>
       <div className="flex flex-1 flex-col px-1 pt-3">
-        <span className="text-xs font-bold text-slate-500">{CATEGORIAS[p.categoria]}</span>
         <Link to={`/tienda/${p.sku}`} className="mt-1 font-bold leading-snug text-slate-900 hover:underline">{p.nombre}</Link>
         <p className="mt-auto pt-2 text-xl font-extrabold" style={{ color: C.teal }}>{clp(p.precio)}</p>
         <button disabled={p.agotado} onClick={agregar}
-          className="mt-3 w-fit rounded-full border-2 px-5 py-2 text-sm font-bold transition-colors disabled:border-slate-200 disabled:text-slate-400"
-          style={p.agotado ? undefined : { borderColor: C.petroleo, color: C.petroleo }}>
-          {p.agotado ? 'Agotado' : agregado ? 'Agregado ✓' : 'Agregar al carrito'}
+          className="mt-3 w-full rounded-full py-3 text-base font-extrabold text-white transition-opacity hover:opacity-90 disabled:bg-slate-200 disabled:text-slate-500"
+          style={p.agotado ? undefined : { background: C.petroleo }}>
+          {p.agotado ? 'Agotado' : agregado ? 'Agregado ✓' : 'Comprar'}
         </button>
       </div>
     </article>
@@ -66,13 +64,13 @@ const Tarjeta: React.FC<{ p: ProductoTienda; prioridad: boolean }> = ({ p, prior
 
 /** Composición del banner con las fotos de los productos (o una ilustración si no hay). */
 const Composicion: React.FC<{ fotos: string[]; nombres?: string[] }> = ({ fotos, nombres = [] }) => (
-  <div className="relative h-72 overflow-hidden rounded-3xl lg:h-full lg:min-h-[340px]" style={{ background: C.menta }}>
+  <div className="relative h-full min-h-[220px] overflow-hidden rounded-3xl lg:min-h-[300px]" style={{ background: C.menta }}>
     <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full" style={{ background: '#fff', opacity: 0.6 }} />
     <div className="absolute -bottom-12 -left-12 h-56 w-56 rounded-full" style={{ background: C.naranja, opacity: 0.12 }} />
     {fotos.length === 0 && nombres.length > 0 ? (
       <div className="absolute inset-0 flex items-end justify-center gap-1 px-4 pb-4">
         {nombres.slice(0, 3).map((n, i) => (
-          <Frasco key={n} nombre={n} className={`min-w-0 drop-shadow-xl ${i === 1 ? 'z-10 h-60 w-[38%] lg:h-72' : 'h-44 w-[30%] lg:h-52'}`} />
+          <Frasco key={n} nombre={n} className={`min-w-0 drop-shadow-xl ${i === 1 ? 'z-10 h-48 w-[36%] lg:h-64' : 'h-36 w-[28%] lg:h-48'}`} />
         ))}
       </div>
     ) : fotos.length === 0 ? (
@@ -126,13 +124,13 @@ const Tienda: React.FC = () => {
     <LayoutTienda>
       {/* 1. Banner principal */}
       <section className="px-2 pt-3 lg:px-4">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-2 gap-6 rounded-3xl p-6 lg:p-10" style={{ background: C.petroleo }}>
+        <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-2 gap-4 rounded-3xl p-6 lg:gap-6 lg:p-10" style={{ background: C.petroleo }}>
           <div className="flex flex-col justify-center text-white">
-            <h1 className="text-4xl lg:text-6xl leading-[1.05]" style={{ ...SERIF, fontWeight: 400 }}>
+            <h1 className="text-3xl lg:text-5xl leading-[1.08]" style={{ ...SERIF, fontWeight: 400 }}>
               {txt.banner.titulo} <em style={{ color: '#FFB27A' }}>{txt.banner.destacado}</em>
             </h1>
-            <p className="mt-5 max-w-md text-base text-white/85">{txt.banner.bajada}</p>
-            <a href="#productos" className="mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-6 py-3 font-bold" style={{ color: C.petroleo }}>
+            {txt.banner.bajada && <p className="mt-3 max-w-md text-base text-white/85">{txt.banner.bajada}</p>}
+            <a href="#productos" className="mt-6 inline-flex w-fit items-center gap-2 rounded-full px-7 py-3.5 text-lg font-extrabold text-white shadow-lg shadow-black/20" style={{ background: C.naranja }}>
               {txt.banner.boton} <span aria-hidden="true" className="material-icons-round text-lg">arrow_forward</span>
             </a>
           </div>
@@ -143,7 +141,7 @@ const Tienda: React.FC = () => {
       </section>
 
       {/* 2. Categorías */}
-      {txt.secciones.categorias && catalogo?.activa && categorias.length > 0 && (
+      {txt.secciones.categorias && catalogo?.activa && categorias.length > 1 && (
         <section className="t-sec px-4 pt-12">
           <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-6 lg:gap-14">
             {categorias.map(c => {
@@ -216,7 +214,7 @@ const Tienda: React.FC = () => {
       {/* 5. Beneficios */}
       {txt.secciones.beneficios && (
       <section className="t-sec px-4 pt-14">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-3 gap-6">
           {BENEFICIOS.map(b => (
             <div key={b.titulo} className="flex items-start gap-4">
               <span aria-hidden="true" className="material-icons-round rounded-full p-3 text-2xl" style={{ color: C.petroleo, background: C.menta }}>{b.icono}</span>
