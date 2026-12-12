@@ -22,6 +22,7 @@ import {
 } from './orders';
 import { REGIONES_DROPI, LOCALIDADES_DROPI } from './dropiPlaces';
 import { internalKey, INTERNAL_HEADER } from './auth';
+import { limpiarTarifasEnvio, leerTarifasEnvio, type TarifasEnvio } from './envioCotizador';
 
 const supabase = createClient(
   process.env.VITE_SUPABASE_URL!,
@@ -42,6 +43,7 @@ const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 interface SettingsRow {
   margen: number | string; comision_pct: number | string; umbral_stock: number; retencion_min: number;
   envio_dropi_activo: boolean; tarifas_region: Record<string, number> | null; tienda_activa: boolean; contra_entrega: boolean;
+  tarifas_envio?: unknown;
 }
 
 /** Textos editables de la portada (editor con vista previa del panel). Texto plano. */
@@ -171,10 +173,10 @@ export function precioDe(costo: number, envio: number, precioManual: number | nu
   return calcularPrecioVenta(costo, envio, s);
 }
 
-export async function leerAjustes(): Promise<ShopSettings & { tiendaActiva: boolean; contenido: ContenidoTienda }> {
+export async function leerAjustes(): Promise<ShopSettings & { tiendaActiva: boolean; contenido: ContenidoTienda; tarifasEnvio: TarifasEnvio }> {
   const { data } = await supabase.from('shop_settings').select('*').eq('id', true).maybeSingle();
   const r = data as SettingsRow | null;
-  if (!r) return { ...SETTINGS_POR_DEFECTO, tiendaActiva: false, contenido: limpiarContenido({}) };
+  if (!r) return { ...SETTINGS_POR_DEFECTO, tiendaActiva: false, contenido: limpiarContenido({}), tarifasEnvio: leerTarifasEnvio({}) };
   return {
     margen: Number(r.margen),
     comisionPct: Number(r.comision_pct),
@@ -184,6 +186,7 @@ export async function leerAjustes(): Promise<ShopSettings & { tiendaActiva: bool
     tarifasRegion: r.tarifas_region || {},
     tiendaActiva: r.tienda_activa,
     contenido: limpiarContenido((r as any).contenido),
+    tarifasEnvio: leerTarifasEnvio(r.tarifas_envio),
   };
 }
 
@@ -680,6 +683,11 @@ export async function actualizarProducto(id: string, cambios: any, aprobar: bool
     if (pm !== null && !(pm > 0)) return { ok: false, code: 400, error: 'Precio fijo inválido' };
     patch.precio_manual = pm;
   }
+  if (cambios?.peso_gramos !== undefined) {
+    const g = cambios.peso_gramos === null || cambios.peso_gramos === '' ? null : Math.round(Number(cambios.peso_gramos));
+    if (g !== null && !(g > 0 && g <= 30000)) return { ok: false, code: 400, error: 'Peso inválido (gramos)' };
+    patch.peso_gramos = g;
+  }
   if (actual.origen === 'propio') {
     for (const k of CAMPOS_SOLO_PROPIO) if (cambios?.[k] !== undefined) patch[k] = cambios[k];
     if (patch.costo !== undefined && !(Math.round(Number(patch.costo)) > 0)) return { ok: false, code: 400, error: 'Costo inválido' };
@@ -740,6 +748,11 @@ export async function guardarAjustes(c: any): Promise<Result<{ actualizados: num
       t[r.codigo] = monto;
     }
     patch.tarifas_region = t;
+  }
+  if (c?.tarifasEnvio !== undefined) {
+    const te = limpiarTarifasEnvio(c.tarifasEnvio);
+    if (te.ok === false) return { ok: false, code: 400, error: te.error };
+    patch.tarifas_envio = te.tarifas;
   }
   for (const [k, v] of Object.entries(patch)) {
     if (typeof v === 'number' && !Number.isFinite(v)) return { ok: false, code: 400, error: `Valor inválido: ${k}` };

@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient';
 import { ImportarShopify } from './ImportarShopify';
 import { EditorTienda } from './tienda/EditorTienda';
 import { imprimirPedido } from './tienda/imprimirPedido';
+import { CotizadorEnvios } from './tienda/CotizadorEnvios';
 
 // Dropi queda pausado: la tienda trabaja con productos propios. Se reactiva con true.
 const DROPI_ACTIVO = false;
@@ -28,11 +29,12 @@ const input = 'rounded-xl border-2 border-slate-200 px-3 py-2 text-sm outline-no
 const boton = 'rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest disabled:opacity-50';
 const TRANSPORTISTAS = ['Blue Express', 'Starken', 'Chilexpress', 'Correos de Chile', 'Urbano', 'Otro'];
 const PROPIO_VACIO = { nombre: '', categoria: 'suplementos', costo: '', stock: '', precio_manual: '', resolucion_sanitaria: '', descripcion: '', consumible: true, imagenes: [] as string[] };
-type Seccion = 'resumen' | 'pedidos' | 'productos' | 'apariencia' | 'ajustes';
+type Seccion = 'resumen' | 'pedidos' | 'productos' | 'envios' | 'apariencia' | 'ajustes';
 const SECCIONES: Array<{ id: Seccion; label: string; icono: string }> = [
   { id: 'resumen', label: 'Resumen', icono: 'dashboard' },
   { id: 'pedidos', label: 'Pedidos', icono: 'receipt_long' },
   { id: 'productos', label: 'Productos', icono: 'inventory_2' },
+  { id: 'envios', label: 'Envíos', icono: 'local_shipping' },
   { id: 'apariencia', label: 'Apariencia', icono: 'palette' },
   { id: 'ajustes', label: 'Ajustes', icono: 'tune' },
 ];
@@ -215,6 +217,11 @@ export const TiendaAdmin: React.FC<{ adminFetch: AdminFetch }> = ({ adminFetch }
           </div>
           <p className="mt-3 text-xs text-slate-500">La compra de prueba usa la vista previa: agrega un producto y paga con MercadoPago. Es un pago real; el pedido queda marcado como PRUEBA.</p>
         </section>
+      )}
+
+      {seccion === 'envios' && (
+        <CotizadorEnvios datos={datos} llamar={llamar} alGuardar={cargar} editar={editar}
+          avisar={(tipo, texto) => setAviso({ tipo, texto })} />
       )}
 
       {seccion === 'apariencia' && <EditorTienda adminFetch={adminFetch} inicial={datos.ajustes.contenido} alGuardar={cargar} />}
