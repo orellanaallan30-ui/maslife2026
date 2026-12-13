@@ -739,8 +739,10 @@ const clpTienda = (n: unknown) => `$${Math.round(Number(n) || 0).toLocaleString(
 /** Aviso a Rodrigo: pedido pagado con lo que hay que despachar. */
 export function shopNuevoPedidoHtml(p: {
   nombre: string; email: string; telefono: string; direccion: string; comuna: string; region: string;
+  referencia?: string | null; comunaManual?: boolean; lat?: number | null; lng?: number | null;
   items: Array<{ nombre: string; cantidad: number; precio_unitario: number }>; envio: number; total: number; orderId: string;
 }): string {
+  const mapa = p.lat != null && p.lng != null ? `https://www.google.com/maps?q=${Number(p.lat)},${Number(p.lng)}` : null;
   return emailShell({
     marca: 'tienda',
     kicker: 'Tienda',
@@ -755,6 +757,9 @@ export function shopNuevoPedidoHtml(p: {
       ], { l: 'Total pagado', v: clpTienda(p.total) })}
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;"><strong>Despachar a:</strong> ${escapeHtml(p.nombre)}</p>
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;">${escapeHtml(p.direccion)}, ${escapeHtml(p.comuna)}, ${escapeHtml(p.region)}</p>
+      ${p.comunaManual ? `<p style="color:#b45309;font-size:13px;margin:0 0 4px;line-height:1.6;">⚠️ La comuna la escribió el cliente (no estaba en la lista): revísala antes de despachar.</p>` : ''}
+      ${p.referencia ? `<p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;"><strong>Referencia:</strong> ${escapeHtml(p.referencia)}</p>` : ''}
+      ${mapa ? `<p style="font-size:14px;margin:0 0 4px;line-height:1.6;"><a href="${mapa}" style="color:#0B4F5C;font-weight:bold;">Ver ubicación marcada en el mapa</a></p>` : ''}
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;">Teléfono: ${escapeHtml(p.telefono)} · Correo: ${escapeHtml(p.email)}</p>
       <p style="color:#94a3b8;font-size:12px;margin:16px 0 0;">Pedido N° ${escapeHtml(numeroPedido(p.orderId))} (${escapeHtml(p.orderId)})</p>`,
   });
@@ -768,7 +773,7 @@ export const PLAZO_DESPACHO = 'Preparamos tu pedido en 1 a 2 días hábiles. Cua
 
 /** Comprobante al cliente: compra confirmada con detalle, envío, total y plazo. */
 export function shopCompraConfirmadaHtml(p: {
-  nombre: string; direccion: string; comuna: string; region: string;
+  nombre: string; direccion: string; comuna: string; region: string; referencia?: string | null;
   items: Array<{ nombre: string; cantidad: number; precio_unitario: number }>; envio: number; total: number; orderId: string; fecha: string;
 }): string {
   const nombre = escapeHtml(String(p.nombre || '').split(' ')[0] || 'Hola');
@@ -788,6 +793,7 @@ export function shopCompraConfirmadaHtml(p: {
         { l: 'Envío a domicilio', v: p.envio > 0 ? clpTienda(p.envio) : 'Gratis' },
       ], { l: 'Total pagado', v: clpTienda(p.total) })}
       <p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;"><strong>Despacho a:</strong> ${escapeHtml(p.direccion)}, ${escapeHtml(p.comuna)}, ${escapeHtml(p.region)}</p>
+      ${p.referencia ? `<p style="color:#334155;font-size:14px;margin:0 0 4px;line-height:1.6;"><strong>Referencia:</strong> ${escapeHtml(p.referencia)}</p>` : ''}
       <p style="color:#475569;font-size:14px;margin:0 0 16px;line-height:1.6;">${escapeHtml(PLAZO_DESPACHO)}</p>
       <p style="color:#94a3b8;font-size:12px;margin:16px 0 0;line-height:1.6;">Guarda este correo como comprobante. ¿Dudas con tu pedido? Responde este correo o escribe a maslife@clinicamaslife.cl indicando el N° ${escapeHtml(numeroPedido(p.orderId))}.</p>`,
   });
@@ -1110,7 +1116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const { data: order } = await supabase
       .from('orders')
-      .select('tipo, status, buyer_name, buyer_email, customer_id, direccion, comuna, region, envio_monto, amount, transportista, tracking, url_seguimiento, paid_at, created_at')
+      .select('tipo, status, buyer_name, buyer_email, customer_id, direccion, comuna, region, referencia, comuna_manual, lat, lng, envio_monto, amount, transportista, tracking, url_seguimiento, paid_at, created_at')
       .eq('id', orderId).maybeSingle();
     if (!order || order.tipo !== 'tienda' || order.status !== 'pagado') return res.status(404).json({ error: 'Pedido no encontrado' });
     const { data: items } = await supabase.from('order_items').select('nombre, cantidad, precio_unitario').eq('order_id', orderId);
@@ -1130,6 +1136,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           shopNuevoPedidoHtml({
             nombre: String(order.buyer_name), email: String(order.buyer_email), telefono: String(cli?.telefono || '—'),
             direccion: String(order.direccion || ''), comuna: String(order.comuna || ''), region: String(order.region || ''),
+            referencia: order.referencia ?? null, comunaManual: order.comuna_manual === true, lat: order.lat ?? null, lng: order.lng ?? null,
             items: (items || []) as any, envio: Number(order.envio_monto) || 0, total: Number(order.amount) || 0, orderId: String(orderId),
           }),
         ), 'admin (pedido de la tienda)');
@@ -1142,7 +1149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           cleanLine(`Tu compra en Tienda Mas Life fue confirmada · Pedido N° ${numeroPedido(String(orderId))}`),
           shopCompraConfirmadaHtml({
             nombre: String(order.buyer_name), direccion: String(order.direccion || ''), comuna: String(order.comuna || ''),
-            region: String(order.region || ''), items: (items || []) as any, envio: Number(order.envio_monto) || 0,
+            region: String(order.region || ''), referencia: order.referencia ?? null, items: (items || []) as any, envio: Number(order.envio_monto) || 0,
             total: Number(order.amount) || 0, orderId: String(orderId), fecha,
           }),
         ), 'cliente de la tienda (comprobante)');

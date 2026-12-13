@@ -11,7 +11,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
-  calcularPrecioVenta, normalizarProductoDropi, calcularCarrito, validarDestino, tarifaEnvio,
+  calcularPrecioVenta, normalizarProductoDropi, calcularCarrito, validarDestino, validarDestinoManual, armarDireccion, tarifaEnvio,
   puedePublicar, estadoTrasSincronizar, CATEGORIAS_TIENDA, SETTINGS_POR_DEFECTO,
   type ShopSettings, type ProductoTienda, type CategoriaTienda,
 } from './shopRules';
@@ -283,15 +283,19 @@ export async function crearPedidoTienda(input: any, opciones: { admin?: boolean 
   const nombre = String(input?.name || '').trim().replace(/\s+/g, ' ');
   const email = String(input?.email || '').trim().toLowerCase();
   const telefono = normalizarTelefono(input?.phone);
-  const direccion = String(input?.address || '').trim().replace(/\s+/g, ' ');
+  const dir = armarDireccion(input);
   if (nombre.length < 2 || nombre.length > 120) return { ok: false, code: 400, error: 'Ingresa tu nombre' };
   if (!EMAIL_RE.test(email)) return { ok: false, code: 400, error: 'Ingresa un correo válido' };
   if (!telefono) return { ok: false, code: 400, error: 'Ingresa un teléfono válido (+569...)' };
-  if (direccion.length < 5 || direccion.length > 200) return { ok: false, code: 400, error: 'Ingresa la dirección de despacho' };
+  if (dir.ok === false) return { ok: false, code: 400, error: dir.error };
+  const { direccion, referencia, lat, lng } = dir.datos;
   if (input?.acceptedTerms !== true) return { ok: false, code: 400, error: 'Debes aceptar los términos para comprar' };
 
   const codigoRegion = String(input?.region || '');
-  const destino = validarDestino(codigoRegion, String(input?.comuna || ''));
+  const comunaManual = input?.comunaManual === true;
+  const destino = comunaManual
+    ? validarDestinoManual(codigoRegion, String(input?.comuna || ''))
+    : validarDestino(codigoRegion, String(input?.comuna || ''));
   if (destino.ok === false) return { ok: false, code: 400, error: destino.error };
   const envio = tarifaEnvio(s.tarifasRegion, codigoRegion);
   if (envio === null) return { ok: false, code: 409, error: 'Todavía no despachamos a esa región' };
@@ -317,6 +321,7 @@ export async function crearPedidoTienda(input: any, opciones: { admin?: boolean 
     tipo: 'tienda', buyer_name: nombre, buyer_email: email, customer_id: clienteId, es_prueba: prueba,
     amount: carrito.subtotal + envio, currency: 'CLP', status: 'pendiente',
     region: codigoRegion, comuna: destino.ciudad, direccion, envio_monto: envio, metodo_pago: 'online',
+    referencia, comuna_manual: comunaManual, lat, lng,
     accepted_terms_at: new Date().toISOString(),
     ...(checkoutKey ? { checkout_key: checkoutKey } : {}),
     ...cleanUtms(input?.utm),
@@ -941,7 +946,7 @@ export async function handleShopAdmin(req: VercelRequest, res: VercelResponse): 
       leerAjustes(),
       supabase.from('shop_products').select('*').order('created_at', { ascending: false }),
       supabase.from('orders')
-        .select('id, created_at, status, amount, envio_monto, buyer_name, buyer_email, region, comuna, direccion, customer_id, paid_at, despacho_estado, transportista, tracking, url_seguimiento, es_prueba')
+        .select('id, created_at, status, amount, envio_monto, buyer_name, buyer_email, region, comuna, direccion, referencia, comuna_manual, lat, lng, customer_id, paid_at, despacho_estado, transportista, tracking, url_seguimiento, es_prueba')
         .eq('tipo', 'tienda').order('created_at', { ascending: false }).limit(100),
       supabase.from('shop_costos').select('id, created_at, product_id, proveedor, documento, fecha, descripcion, cantidad, costo_unitario_neto, costo_unitario_bruto')
         .order('created_at', { ascending: false }).limit(60),

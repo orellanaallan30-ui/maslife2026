@@ -108,6 +108,19 @@ export function cambiarCantidad(sku: string, cantidad: number): ItemCarrito[] {
   return items;
 }
 
+/**
+ * Quita del carrito lo que ya no está en el catálogo (despublicado, o un borrador
+ * agregado en la vista previa). Sin esto el ícono contaba productos que el carrito
+ * no mostraba y que no se podían quitar.
+ */
+export function depurarCarrito(c: Pick<Catalogo, 'productos'>): ItemCarrito[] {
+  const validos = new Set((c.productos || []).map(p => p.sku));
+  const items = leerCarrito();
+  const limpios = items.filter(i => validos.has(i.sku));
+  if (limpios.length !== items.length) guardarCarrito(limpios);
+  return limpios;
+}
+
 /** Abre el carrito lateral desde cualquier parte de la tienda. */
 export const abrirCarrito = () => { try { window.dispatchEvent(new Event('abrir-carrito')); } catch { /* */ } };
 
@@ -176,6 +189,7 @@ export async function cargarCatalogo(forzar = false): Promise<Catalogo> {
     if (!r.ok) throw new Error(j.error || 'No pudimos cargar la tienda');
     enMemoria = { t: Date.now(), c: j as Catalogo };
     try { sessionStorage.setItem(CLAVE_CATALOGO, JSON.stringify(enMemoria)); } catch { /* */ }
+    if (Array.isArray((j as Catalogo).productos)) depurarCarrito(j as Catalogo);
     return j as Catalogo;
   })();
   try { return await enCurso; } finally { enCurso = null; }

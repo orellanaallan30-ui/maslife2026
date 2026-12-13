@@ -85,6 +85,33 @@ describe('pedido de la tienda', () => {
     expect(await shop.crearPedidoTienda({ ...compra, comuna: 'Gotham' })).toMatchObject({ ok: false, code: 400 });
   });
 
+  it('arma la dirección con calle, número, depto, referencia y punto del mapa', async () => {
+    const r = await shop.crearPedidoTienda({
+      ...compra, address: undefined, calle: 'Av. Providencia', numero: '1234', depto: 'Depto 51',
+      referencia: 'Edificio azul, dejar en conserjería', lat: -33.4263, lng: -70.6152,
+    });
+    expect(r.ok).toBe(true);
+    expect(db.tables.orders[0]).toMatchObject({
+      direccion: 'Av. Providencia 1234, Depto 51', referencia: 'Edificio azul, dejar en conserjería',
+      lat: -33.4263, lng: -70.6152, comuna_manual: false,
+    });
+  });
+
+  it('exige calle y número cuando se usan los campos nuevos', async () => {
+    expect(await shop.crearPedidoTienda({ ...compra, address: undefined, calle: 'Av. Providencia', numero: '' })).toMatchObject({ ok: false, code: 400 });
+  });
+
+  it('acepta una comuna escrita a mano si se marca como manual (con la tarifa de la región)', async () => {
+    const r = await shop.crearPedidoTienda({ ...compra, comuna: 'Villa Los Aromos', comunaManual: true });
+    expect(r.ok).toBe(true);
+    expect(db.tables.orders[0]).toMatchObject({ comuna: 'VILLA LOS AROMOS', comuna_manual: true, envio_monto: 3990 });
+  });
+
+  it('ignora un punto del mapa fuera de Chile', async () => {
+    await shop.crearPedidoTienda({ ...compra, lat: 40.4, lng: -3.7 });
+    expect(db.tables.orders[0]).toMatchObject({ lat: null, lng: null });
+  });
+
   it('no vende productos en borrador ni sin stock', async () => {
     db.tables.shop_products = [producto({ estado: 'borrador' })];
     expect((await shop.crearPedidoTienda(compra)).ok).toBe(false);

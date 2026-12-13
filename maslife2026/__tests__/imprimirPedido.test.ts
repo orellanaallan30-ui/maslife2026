@@ -22,6 +22,7 @@ describe('impresión del pedido', () => {
     expect(t).toContain('Teléfono: +56912345678');
     expect(t).toContain('Comuna: PROVIDENCIA');
     expect(t).toContain('Referencia: Pedido ABCD1234');
+    expect(datosParaBlue({ ...pedido, referencia: 'Casa verde' })).toContain('Referencia: Casa verde · Pedido ABCD1234');
     expect(t).not.toContain('1000');
   });
 

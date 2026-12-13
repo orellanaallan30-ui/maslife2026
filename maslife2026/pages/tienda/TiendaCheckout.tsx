@@ -7,22 +7,27 @@ import {
   type Catalogo, type ItemCarrito,
 } from '../../lib/tienda';
 import { LayoutTienda, Skeleton, C } from './LayoutTienda';
+import type { Punto } from './MapaUbicacion';
+
+// El mapa (Leaflet + OpenStreetMap) se descarga solo si la persona lo abre.
+const MapaUbicacion = React.lazy(() => import('./MapaUbicacion'));
 
 const campo = 'w-full rounded-xl border-2 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-colors focus:border-[#0B4F5C]';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-type Campos = { name: string; email: string; phone: string; region: string; comuna: string; address: string };
+type Campos = { name: string; email: string; phone: string; region: string; comuna: string; calle: string; numero: string; depto: string; referencia: string };
 type Errores = Partial<Record<keyof Campos | 'terminos', string>>;
 
 /** Validación en el navegador solo para ayudar a la persona: el servidor valida todo de nuevo. */
-function validar(f: Campos, acepta: boolean): Errores {
+function validar(f: Campos, acepta: boolean, comunaManual: boolean): Errores {
   const e: Errores = {};
   if (f.name.trim().length < 2) e.name = 'Ingresa tu nombre y apellido';
   if (!EMAIL_RE.test(f.email.trim())) e.email = 'Revisa tu correo';
   if (f.phone.replace(/\D/g, '').length < 8) e.phone = 'Ingresa un teléfono de contacto';
   if (!f.region) e.region = 'Elige tu región';
-  if (!f.comuna) e.comuna = 'Elige tu comuna';
-  if (f.address.trim().length < 5) e.address = 'Ingresa calle y número';
+  if (comunaManual ? f.comuna.trim().length < 3 : !f.comuna) e.comuna = comunaManual ? 'Escribe tu comuna o localidad' : 'Elige tu comuna';
+  if (f.calle.trim().length < 2) e.calle = 'Ingresa el nombre de la calle';
+  if (!f.numero.trim()) e.numero = 'Ingresa el número (o S/N)';
   if (!acepta) e.terminos = 'Debes aceptar los términos para comprar';
   return e;
 }
@@ -46,7 +51,10 @@ const TiendaCheckout: React.FC = () => {
   const [error, setError] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [cargando, setCargando] = useState(false);
-  const [f, setF] = useState<Campos>({ name: '', email: '', phone: '', region: '', comuna: '', address: '' });
+  const [f, setF] = useState<Campos>({ name: '', email: '', phone: '', region: '', comuna: '', calle: '', numero: '', depto: '', referencia: '' });
+  const [comunaManual, setComunaManual] = useState(false);
+  const [verMapa, setVerMapa] = useState(false);
+  const [punto, setPunto] = useState<Punto | null>(null);
   const [acepta, setAcepta] = useState(false);
   const [empresa, setEmpresa] = useState(''); // campo trampa para bots
   const clave = useRef(nuevaClaveCheckout());
@@ -57,7 +65,8 @@ const TiendaCheckout: React.FC = () => {
   useEffect(() => {
     const act = () => setItems(leerCarrito());
     window.addEventListener('carrito', act);
-    return () => window.removeEventListener('carrito', act);
+    window.addEventListener('storage', act);
+    return () => { window.removeEventListener('carrito', act); window.removeEventListener('storage', act); };
   }, []);
 
   const porSku = useMemo(() => new Map((catalogo?.productos || []).map(p => [p.sku, p])), [catalogo]);
@@ -70,7 +79,7 @@ const TiendaCheckout: React.FC = () => {
   const sinDespacho = !!catalogo && catalogo.regiones.length === 0;
   const previa = !!catalogo?.preview; // vista previa de Rodrigo: compra en modo prueba (pago real, tienda cerrada)
 
-  const set = (k: keyof Campos) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const set = (k: keyof Campos) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setF(prev => ({ ...prev, [k]: e.target.value, ...(k === 'region' ? { comuna: '' } : {}) }));
     if (errores[k]) setErrores(prev => ({ ...prev, [k]: undefined }));
   };
@@ -80,7 +89,7 @@ const TiendaCheckout: React.FC = () => {
     e.preventDefault();
     if (cargando) return;
     setError('');
-    const errs = validar(f, acepta);
+    const errs = validar(f, acepta, comunaManual);
     setErrores(errs);
     if (Object.keys(errs).length) {
       document.getElementById(`campo-${Object.keys(errs)[0]}`)?.focus();
@@ -93,7 +102,8 @@ const TiendaCheckout: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(previa && enVistaPrevia() ? { Authorization: `Bearer ${tokenAdminPestana()}` } : {}) },
         body: JSON.stringify({
-          action: 'create-shop-order', ...f, acceptedTerms: true, empresa, checkoutKey: clave.current,
+          action: 'create-shop-order', ...f, comunaManual, ...(punto ? { lat: punto.lat, lng: punto.lng } : {}),
+          acceptedTerms: true, empresa, checkoutKey: clave.current,
           items: lineas.map(l => ({ sku: l.sku, cantidad: l.cantidad })),
           utm: getUtms(), ...getMetaIds(),
         }),
@@ -164,17 +174,51 @@ const TiendaCheckout: React.FC = () => {
                       <ErrorCampo id="err-region" texto={errores.region} />
                     </div>
                     <div>
-                      <select id="campo-comuna" value={f.comuna} onChange={set('comuna')} disabled={!region} aria-label="Comuna o localidad" {...borde('comuna')}>
-                        <option value="">Comuna o localidad</option>
-                        {(region?.localidades || []).map(c => <option key={c} value={c}>{c}</option>)}
-                      </select>
+                      {comunaManual ? (
+                        <input id="campo-comuna" placeholder="Escribe tu comuna o localidad" autoComplete="address-level2" value={f.comuna} onChange={set('comuna')} disabled={!region} {...borde('comuna')} />
+                      ) : (
+                        <select id="campo-comuna" value={f.comuna} onChange={set('comuna')} disabled={!region} aria-label="Comuna o localidad" {...borde('comuna')}>
+                          <option value="">Comuna o localidad</option>
+                          {(region?.localidades || []).map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      )}
                       <ErrorCampo id="err-comuna" texto={errores.comuna} />
+                      {region && (
+                        <button type="button" onClick={() => { setComunaManual(m => !m); setF(prev => ({ ...prev, comuna: '' })); setErrores(prev => ({ ...prev, comuna: undefined })); }}
+                          className="mt-1 text-sm font-bold underline" style={{ color: C.petroleo }}>
+                          {comunaManual ? 'Elegir de la lista' : '¿No encuentras tu comuna? Escríbela'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+                  <div>
+                    <input id="campo-calle" placeholder="Calle o avenida" autoComplete="address-line1" value={f.calle} onChange={set('calle')} {...borde('calle')} />
+                    <ErrorCampo id="err-calle" texto={errores.calle} />
+                  </div>
+                  <div>
+                    <input id="campo-numero" placeholder="Número" inputMode="text" value={f.numero} onChange={set('numero')} {...borde('numero')} />
+                    <ErrorCampo id="err-numero" texto={errores.numero} />
+                  </div>
+                </div>
+                <input id="campo-depto" placeholder="Depto., casa u oficina (opcional)" autoComplete="address-line2" value={f.depto} onChange={set('depto')}
+                  className={`${campo} border-slate-200`} />
                 <div>
-                  <input id="campo-address" placeholder="Dirección (calle, número, depto.)" autoComplete="street-address" value={f.address} onChange={set('address')} {...borde('address')} />
-                  <ErrorCampo id="err-address" texto={errores.address} />
+                  <textarea id="campo-referencia" rows={2} maxLength={200} placeholder="Referencia para el repartidor (opcional). Ej: casa verde con reja negra, dejar en conserjería."
+                    value={f.referencia} onChange={set('referencia')} className={`${campo} border-slate-200 resize-none`} />
+                </div>
+                <div>
+                  {!verMapa ? (
+                    <button type="button" onClick={() => setVerMapa(true)} className="inline-flex items-center gap-1.5 text-sm font-bold underline" style={{ color: C.petroleo }}>
+                      <span aria-hidden="true" className="material-icons-round text-base">map</span>
+                      Marcar mi casa en el mapa (opcional)
+                    </button>
+                  ) : (
+                    <React.Suspense fallback={<Skeleton className="h-64" />}>
+                      <MapaUbicacion valor={punto} alCambiar={setPunto} />
+                    </React.Suspense>
+                  )}
                 </div>
               </Paso>
             </div>

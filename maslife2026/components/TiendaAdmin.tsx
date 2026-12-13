@@ -481,6 +481,11 @@ export const TiendaAdmin: React.FC<{
                   <div className="mt-2 text-xs text-slate-600 space-y-1 break-words">
                     <p>{(o.items || []).map((i: any) => `${i.cantidad} × ${i.nombre}`).join(' · ')}</p>
                     <p>{o.direccion}, {o.comuna}, {o.region} · {o.telefono || 'sin teléfono'} · {o.buyer_email}</p>
+                    {o.comuna_manual && <p className="font-bold text-amber-700">Comuna escrita por el cliente: revísala antes de despachar.</p>}
+                    {o.referencia && <p><span className="font-bold">Referencia:</span> {o.referencia}</p>}
+                    {o.lat != null && o.lng != null && (
+                      <a href={`https://www.google.com/maps?q=${o.lat},${o.lng}`} target="_blank" rel="noopener noreferrer" className="font-bold underline">Ver ubicación en el mapa</a>
+                    )}
                     {o.tracking && <p>Enviado por {o.transportista} · seguimiento <b>{o.tracking}</b></p>}
                   </div>
                 )}

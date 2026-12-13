@@ -5,7 +5,7 @@
 
 export interface PedidoImpresion {
   id: string; created_at: string; buyer_name: string; buyer_email: string; telefono?: string | null;
-  direccion?: string | null; comuna?: string | null; region?: string | null;
+  direccion?: string | null; comuna?: string | null; region?: string | null; referencia?: string | null;
   amount: number; envio_monto?: number | null; es_prueba?: boolean;
   items?: Array<{ nombre: string; cantidad: number; precio_unitario: number }>;
 }
@@ -49,6 +49,7 @@ export function htmlImpresionPedido(o: PedidoImpresion): string {
     <p class="dest">${esc(o.buyer_name)}</p>
     <p class="dir">${esc(o.direccion)}</p>
     <p class="dir">${esc(o.comuna)}, ${esc(o.region)}</p>
+    ${o.referencia ? `<p class="tel">Ref: ${esc(o.referencia)}</p>` : ''}
     <p class="tel">Tel: ${esc(o.telefono || '—')}</p>
     <p class="num">Pedido ${numero}</p>
     <div class="rem"><strong>Remitente:</strong> Tienda Mas Life · maslife@clinicamaslife.cl</div>
@@ -80,7 +81,7 @@ export function datosParaBlue(o: PedidoImpresion): string {
     `Dirección: ${o.direccion || ''}`,
     `Comuna: ${o.comuna || ''}`,
     `Región: ${o.region || ''}`,
-    `Referencia: Pedido ${o.id.slice(0, 8).toUpperCase()}`,
+    `Referencia: ${o.referencia ? `${o.referencia} · ` : ''}Pedido ${o.id.slice(0, 8).toUpperCase()}`,
   ].join('\n');
 }
 

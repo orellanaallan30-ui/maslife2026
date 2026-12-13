@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useContenidoTienda, useEscucharEditor } from './useContenido';
 import {
-  leerCarrito, cambiarCantidad, cargarCatalogo, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
+  leerCarrito, cambiarCantidad, cargarCatalogo, depurarCarrito, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
   CATEGORIAS, type Catalogo, type ItemCarrito,
 } from '../../lib/tienda';
 
@@ -241,6 +241,9 @@ export const LayoutTienda: React.FC<{ children: React.ReactNode; fondo?: string 
     try { window.scrollTo(0, 0); document.querySelector('main')?.closest('[class*="overflow-y-auto"]')?.scrollTo(0, 0); } catch { /* */ }
   }, [pathname]);
   const cerrar = React.useCallback(() => setAbierto(false), []);
+
+  // Al entrar a cualquier página de la tienda, el carrito se cruza con el catálogo vigente.
+  useEffect(() => { cargarCatalogo().then(depurarCarrito).catch(() => { /* sin catálogo no se toca el carrito */ }); }, []);
 
   useEffect(() => {
     const abrir = () => setAbierto(true);

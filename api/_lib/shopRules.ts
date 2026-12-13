@@ -160,6 +160,51 @@ export function validarDestino(codigoRegion: string, localidad: string):
   return { ok: true, region: region.nombre, ciudad };
 }
 
+/**
+ * Comuna escrita a mano (no estaba en la lista): se acepta si la región es válida.
+ * La tarifa sigue siendo la de la región; Rodrigo revisa la comuna al despachar.
+ */
+export function validarDestinoManual(codigoRegion: string, texto: string):
+  { ok: true; region: string; ciudad: string } | { ok: false; error: string } {
+  const region = REGIONES_DROPI.find(r => r.codigo === codigoRegion);
+  if (!region) return { ok: false, error: 'Región no válida' };
+  const ciudad = normalizar(String(texto || '')).replace(/[^A-ZÑ0-9 .'-]/g, '').trim();
+  if (ciudad.length < 3 || ciudad.length > 60) return { ok: false, error: 'Escribe el nombre de tu comuna o localidad' };
+  return { ok: true, region: region.nombre, ciudad };
+}
+
+const limpiarTexto = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+export interface DireccionPedido { direccion: string; referencia: string | null; lat: number | null; lng: number | null }
+
+/**
+ * Arma la dirección de despacho: calle y número obligatorios; depto, referencia y punto
+ * del mapa opcionales. Acepta el formato antiguo (`address` en un solo campo).
+ */
+export function armarDireccion(input: any): { ok: true; datos: DireccionPedido } | { ok: false; error: string } {
+  const calle = limpiarTexto(input?.calle, 120);
+  const numero = limpiarTexto(input?.numero, 20);
+  const depto = limpiarTexto(input?.depto, 40);
+  let direccion: string;
+  if (calle || numero) {
+    if (calle.length < 2) return { ok: false, error: 'Ingresa el nombre de la calle' };
+    if (!numero) return { ok: false, error: 'Ingresa el número de la dirección (o S/N si no tiene)' };
+    direccion = `${calle} ${numero}${depto ? `, ${depto}` : ''}`;
+  } else {
+    direccion = limpiarTexto(input?.address, 200);
+  }
+  if (direccion.length < 5 || direccion.length > 200) return { ok: false, error: 'Ingresa la dirección de despacho' };
+  const referencia = limpiarTexto(input?.referencia, 200) || null;
+  const lat = Number(input?.lat), lng = Number(input?.lng);
+  // Solo puntos dentro de Chile continental e insular; si no, se ignora el punto.
+  const enChile = Number.isFinite(lat) && Number.isFinite(lng) && input?.lat != null && input?.lng != null
+    && lat >= -56.5 && lat <= -17 && lng >= -110 && lng <= -66;
+  return {
+    ok: true,
+    datos: { direccion, referencia, lat: enChile ? Math.round(lat * 1e6) / 1e6 : null, lng: enChile ? Math.round(lng * 1e6) / 1e6 : null },
+  };
+}
+
 /** Tarifa de envío según la tabla por región. null = no despachamos ahí todavía. */
 export function tarifaEnvio(tarifas: Record<string, number>, codigoRegion: string): number | null {
   const t = tarifas?.[codigoRegion];

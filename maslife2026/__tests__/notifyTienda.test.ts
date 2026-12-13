@@ -72,6 +72,14 @@ describe('/api/notify action shop-aviso', () => {
     expect(enviados[0].html).not.toContain('<b>Pérez</b>');
   });
 
+  it('el aviso a Rodrigo trae la referencia, el mapa y la alerta de comuna escrita a mano', async () => {
+    Object.assign(db.tables.orders[0], { referencia: 'Reja <negra>', comuna_manual: true, lat: -33.42, lng: -70.61 });
+    await llamar({ action: 'shop-aviso', tipo: 'nuevo-pedido', orderId: ORDER });
+    expect(enviados[0].html).toContain('Reja &lt;negra&gt;');
+    expect(enviados[0].html).toContain('https://www.google.com/maps?q=-33.42,-70.61');
+    expect(enviados[0].html).toContain('La comuna la escribió el cliente');
+  });
+
   it('el asunto del aviso a Rodrigo dice que hay un nuevo pedido', async () => {
     await llamar({ action: 'shop-aviso', tipo: 'nuevo-pedido', orderId: ORDER });
     expect(enviados[0].subject).toMatch(/^Tienes un nuevo pedido en Tienda Mas Life/);
