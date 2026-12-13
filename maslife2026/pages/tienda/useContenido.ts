@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  catalogoEnCache, cargarCatalogo, contenidoConDefectos, borradorEnVivo, fijarBorrador, enVistaPrevia,
+  contenidoInicial, cargarCatalogo, contenidoConDefectos, borradorEnVivo, fijarBorrador, enVistaPrevia,
   MENSAJE_EDITOR, type ContenidoTienda,
 } from '../../lib/tienda';
 
@@ -9,7 +9,7 @@ import {
  * previa del panel, el borrador que el editor envía en vivo por postMessage.
  */
 export function useContenidoTienda(): ContenidoTienda {
-  const calcular = () => borradorEnVivo() || contenidoConDefectos(catalogoEnCache()?.contenido);
+  const calcular = () => borradorEnVivo() || contenidoConDefectos(contenidoInicial());
   const [c, setC] = useState<ContenidoTienda>(calcular);
 
   useEffect(() => {

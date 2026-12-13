@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useContenidoTienda, useEscucharEditor } from './useContenido';
 import {
-  leerCarrito, cambiarCantidad, cargarCatalogo, depurarCarrito, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
+  leerCarrito, cambiarCantidad, vaciarCarrito, cargarCatalogo, depurarCarrito, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
   CATEGORIAS, type Catalogo, type ItemCarrito,
 } from '../../lib/tienda';
 
@@ -11,11 +11,11 @@ import {
 // Rodrigo eligió en el editor del panel (Apariencia). Los valores de respaldo son
 // la identidad Mas Life.
 export const C = {
-  petroleo: 'var(--t-primario, #0B4F5C)',
-  petroleoClaro: 'color-mix(in srgb, var(--t-primario, #0B4F5C) 80%, white)',
-  petroleoOscuro: 'color-mix(in srgb, var(--t-primario, #0B4F5C) 80%, black)',
+  petroleo: 'var(--t-primario, #0088A9)',
+  petroleoClaro: 'color-mix(in srgb, var(--t-primario, #0088A9) 80%, white)',
+  petroleoOscuro: 'color-mix(in srgb, var(--t-primario, #0088A9) 80%, black)',
   teal: '#00a89e',
-  naranja: 'var(--t-acento, #E8731C)',
+  naranja: 'var(--t-acento, #0088A9)',
   menta: 'var(--t-suave, #E6F2F1)',
   mentaClara: 'color-mix(in srgb, var(--t-suave, #E6F2F1) 50%, white)',
   crema: '#F7F4EF', tinta: '#0F172A',
@@ -176,7 +176,10 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5">
-          {lineas.length === 0 && (
+          {lineas.length === 0 && items.length > 0 && !catalogo && (
+            <p className="py-16 text-center text-slate-500">Cargando tu carrito…</p>
+          )}
+          {lineas.length === 0 && (items.length === 0 || !!catalogo) && (
             <div className="py-16 text-center">
               <span className="material-icons-round text-5xl text-slate-300">shopping_bag</span>
               <p className="mt-2 text-slate-500">Tu carrito está vacío.</p>
@@ -211,7 +214,10 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
               className="mt-4 w-full rounded-full px-6 py-4 text-base font-extrabold text-white" style={{ background: C.petroleo }}>
               Ir a pagar
             </button>
-            <button onClick={cerrar} className="mt-2 w-full py-2 text-sm font-bold text-slate-500">Seguir comprando</button>
+            <div className="mt-2 flex items-center justify-between">
+              <button onClick={cerrar} className="py-2 text-sm font-bold text-slate-500">Seguir comprando</button>
+              <button onClick={() => setItems(vaciarCarrito())} className="py-2 text-sm font-bold text-slate-400 underline">Vaciar carrito</button>
+            </div>
           </div>
         )}
       </div>

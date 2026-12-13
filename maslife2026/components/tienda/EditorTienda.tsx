@@ -24,7 +24,7 @@ const CAMPOS: Array<{ k: keyof ContenidoBanner; label: string; max: number; larg
   { k: 'boton', label: 'Texto del botón', max: 30 },
 ];
 const PALETAS: Array<{ nombre: string; primario: string; acento: string; suave: string }> = [
-  { nombre: 'Mas Life', primario: '#0B4F5C', acento: '#E8731C', suave: '#E6F2F1' },
+  { nombre: 'Mas Life', primario: '#0088A9', acento: '#0088A9', suave: '#E6F2F1' },
   { nombre: 'Bosque', primario: '#14532D', acento: '#F59E0B', suave: '#ECFDF5' },
   { nombre: 'Océano', primario: '#0C4A6E', acento: '#F97316', suave: '#E0F2FE' },
   { nombre: 'Ciruela', primario: '#4C1D95', acento: '#F472B6', suave: '#F5F3FF' },

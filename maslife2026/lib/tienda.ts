@@ -31,7 +31,7 @@ export const CONTENIDO_POR_DEFECTO: ContenidoTienda = {
   banner2: { titulo: 'Arma tu pedido y', destacado: 'recíbelo en casa', bajada: 'Elige tus productos y te avisamos por correo cuando tu pedido salga.', boton: 'Comprar ahora' },
   marca: { logoUrl: '', logoAltura: 40, mostrarNombre: true },
   imagenes: { banner: '', banner2: '' },
-  tema: { colorPrimario: '#0B4F5C', colorAcento: '#E8731C', colorSuave: '#E6F2F1', fuenteTitulos: 'Montserrat', fuenteTexto: 'Inter', radio: 'redondeado', espaciado: 'normal', ancho: 'normal' },
+  tema: { colorPrimario: '#0088A9', colorAcento: '#0088A9', colorSuave: '#E6F2F1', fuenteTitulos: 'Montserrat', fuenteTexto: 'Inter', radio: 'redondeado', espaciado: 'normal', ancho: 'normal' },
   secciones: { categorias: true, banner2: true, beneficios: true, preguntas: true },
 };
 export function contenidoConDefectos(c?: Partial<ContenidoTienda> | null): ContenidoTienda {
@@ -73,10 +73,18 @@ export const clp = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
 
 const CLAVE = 'maslife_carrito_v1';
 export const MAX_UNIDADES = 10;
+/** El carrito se vacía solo si pasan estos días sin tocarlo (o si es de antes de esta regla). */
+export const CARRITO_VIGENCIA_MS = 3 * 24 * 60 * 60 * 1000;
+const CLAVE_T = 'maslife_carrito_t';
 let carritoMemoria: ItemCarrito[] = [];
 
 export function leerCarrito(): ItemCarrito[] {
   try {
+    const t = Number(localStorage.getItem(CLAVE_T) || 0);
+    if (localStorage.getItem(CLAVE) && (!t || Date.now() - t > CARRITO_VIGENCIA_MS)) {
+      localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE_T); carritoMemoria = [];
+      return [];
+    }
     const raw = JSON.parse(localStorage.getItem(CLAVE) || '[]');
     if (!Array.isArray(raw)) return carritoMemoria;
     return raw
@@ -87,7 +95,10 @@ export function leerCarrito(): ItemCarrito[] {
 
 export function guardarCarrito(items: ItemCarrito[]): void {
   carritoMemoria = items;
-  try { localStorage.setItem(CLAVE, JSON.stringify(items)); } catch { /* modo privado: queda en memoria */ }
+  try {
+    if (items.length) { localStorage.setItem(CLAVE, JSON.stringify(items)); localStorage.setItem(CLAVE_T, String(Date.now())); }
+    else { localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE_T); }
+  } catch { /* modo privado: queda en memoria */ }
   try { window.dispatchEvent(new Event('carrito')); } catch { /* sin window (tests) */ }
 }
 
@@ -120,6 +131,8 @@ export function depurarCarrito(c: Pick<Catalogo, 'productos'>): ItemCarrito[] {
   if (limpios.length !== items.length) guardarCarrito(limpios);
   return limpios;
 }
+
+export const vaciarCarrito = (): ItemCarrito[] => { guardarCarrito([]); return []; };
 
 /** Abre el carrito lateral desde cualquier parte de la tienda. */
 export const abrirCarrito = () => { try { window.dispatchEvent(new Event('abrir-carrito')); } catch { /* */ } };
@@ -164,6 +177,21 @@ const VIGENCIA_MS = 60_000;
 let enMemoria: { t: number; c: Catalogo } | null = null;
 let enCurso: Promise<Catalogo> | null = null;
 
+// El último diseño publicado se recuerda en el navegador: así la tienda se pinta con
+// sus colores desde el primer instante y no con los de respaldo mientras llega el catálogo.
+const CLAVE_CONTENIDO = 'maslife_tienda_contenido_v1';
+function recordarContenido(c?: Partial<ContenidoTienda>) {
+  if (!c) return;
+  try { localStorage.setItem(CLAVE_CONTENIDO, JSON.stringify(c)); } catch { /* */ }
+}
+/** Diseño para pintar ya: el del catálogo en caché o, si no hay, el último que se vio. */
+export function contenidoInicial(): Partial<ContenidoTienda> | null {
+  const c = catalogoEnCache();
+  if (c) return c.contenido || null;
+  if (enVistaPrevia()) return null;
+  try { const raw = JSON.parse(localStorage.getItem(CLAVE_CONTENIDO) || 'null'); return raw && typeof raw === 'object' ? raw : null; } catch { return null; }
+}
+
 /** Catálogo guardado en esta visita (puede estar algo viejo); null si no hay. */
 export function catalogoEnCache(): Catalogo | null {
   const previa = enVistaPrevia();
@@ -189,6 +217,7 @@ export async function cargarCatalogo(forzar = false): Promise<Catalogo> {
     if (!r.ok) throw new Error(j.error || 'No pudimos cargar la tienda');
     enMemoria = { t: Date.now(), c: j as Catalogo };
     try { sessionStorage.setItem(CLAVE_CATALOGO, JSON.stringify(enMemoria)); } catch { /* */ }
+    if (!previa) recordarContenido((j as Catalogo).contenido);
     if (Array.isArray((j as Catalogo).productos)) depurarCarrito(j as Catalogo);
     return j as Catalogo;
   })();
