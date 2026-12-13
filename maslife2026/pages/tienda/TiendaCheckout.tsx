@@ -6,7 +6,7 @@ import {
   cargarCatalogo, catalogoEnCache, leerCarrito, cambiarCantidad, clp, MAX_UNIDADES, nuevaClaveCheckout, enVistaPrevia, tokenAdminPestana,
   type Catalogo, type ItemCarrito,
 } from '../../lib/tienda';
-import { LayoutTienda, Skeleton, C } from './LayoutTienda';
+import { LayoutTienda, Skeleton, C, PLAZO_ENTREGA, MediosDePago } from './LayoutTienda';
 import type { Punto } from './MapaUbicacion';
 
 // El mapa (Leaflet + OpenStreetMap) se descarga solo si la persona lo abre.
@@ -77,6 +77,7 @@ const TiendaCheckout: React.FC = () => {
   const total = subtotal + (region?.envio ?? 0);
   const hayAgotados = lineas.some(l => l.p!.agotado);
   const sinDespacho = !!catalogo && catalogo.regiones.length === 0;
+  const envioGratis = !!catalogo && catalogo.regiones.length > 0 && catalogo.regiones.every(r => Number(r.envio) === 0);
   const previa = !!catalogo?.preview; // vista previa de Rodrigo: compra en modo prueba (pago real, tienda cerrada)
 
   const set = (k: keyof Campos) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -138,20 +139,20 @@ const TiendaCheckout: React.FC = () => {
         )}
 
         {catalogo && lineas.length > 0 && (
-          <form onSubmit={pagar} noValidate className="mt-6 grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start">
+          <form onSubmit={pagar} method="post" noValidate className="mt-6 grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start">
             <div className="space-y-5">
               <Paso n={1} titulo="Tus datos">
                 <div>
-                  <input id="campo-name" placeholder="Nombre y apellido" autoComplete="name" value={f.name} onChange={set('name')} {...borde('name')} />
+                  <input id="campo-name" required placeholder="Nombre y apellido" autoComplete="name" value={f.name} onChange={set('name')} {...borde('name')} />
                   <ErrorCampo id="err-name" texto={errores.name} />
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
-                    <input id="campo-email" type="email" inputMode="email" placeholder="Correo" autoComplete="email" value={f.email} onChange={set('email')} {...borde('email')} />
+                    <input id="campo-email" required type="email" inputMode="email" placeholder="Correo" autoComplete="email" value={f.email} onChange={set('email')} {...borde('email')} />
                     <ErrorCampo id="err-email" texto={errores.email} />
                   </div>
                   <div>
-                    <input id="campo-phone" type="tel" inputMode="tel" placeholder="Teléfono (+56 9 ...)" autoComplete="tel" value={f.phone} onChange={set('phone')} {...borde('phone')} />
+                    <input id="campo-phone" required type="tel" inputMode="tel" placeholder="Teléfono (+56 9 ...)" autoComplete="tel" value={f.phone} onChange={set('phone')} {...borde('phone')} />
                     <ErrorCampo id="err-phone" texto={errores.phone} />
                   </div>
                 </div>
@@ -167,7 +168,7 @@ const TiendaCheckout: React.FC = () => {
                 ) : (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
-                      <select id="campo-region" value={f.region} onChange={set('region')} aria-label="Región" {...borde('region')}>
+                      <select id="campo-region" required value={f.region} onChange={set('region')} aria-label="Región" {...borde('region')}>
                         <option value="">Región</option>
                         {catalogo.regiones.map(r => <option key={r.codigo} value={r.codigo}>{r.nombre}</option>)}
                       </select>
@@ -175,9 +176,9 @@ const TiendaCheckout: React.FC = () => {
                     </div>
                     <div>
                       {comunaManual ? (
-                        <input id="campo-comuna" placeholder="Escribe tu comuna o localidad" autoComplete="address-level2" value={f.comuna} onChange={set('comuna')} disabled={!region} {...borde('comuna')} />
+                        <input id="campo-comuna" required placeholder="Escribe tu comuna o localidad" autoComplete="address-level2" value={f.comuna} onChange={set('comuna')} disabled={!region} {...borde('comuna')} />
                       ) : (
-                        <select id="campo-comuna" value={f.comuna} onChange={set('comuna')} disabled={!region} aria-label="Comuna o localidad" {...borde('comuna')}>
+                        <select id="campo-comuna" required value={f.comuna} onChange={set('comuna')} disabled={!region} aria-label="Comuna o localidad" {...borde('comuna')}>
                           <option value="">Comuna o localidad</option>
                           {(region?.localidades || []).map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
@@ -194,11 +195,11 @@ const TiendaCheckout: React.FC = () => {
                 )}
                 <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
                   <div>
-                    <input id="campo-calle" placeholder="Calle o avenida" autoComplete="address-line1" value={f.calle} onChange={set('calle')} {...borde('calle')} />
+                    <input id="campo-calle" required placeholder="Calle o avenida" autoComplete="address-line1" value={f.calle} onChange={set('calle')} {...borde('calle')} />
                     <ErrorCampo id="err-calle" texto={errores.calle} />
                   </div>
                   <div>
-                    <input id="campo-numero" placeholder="Número" inputMode="text" value={f.numero} onChange={set('numero')} {...borde('numero')} />
+                    <input id="campo-numero" required placeholder="Número" inputMode="text" value={f.numero} onChange={set('numero')} {...borde('numero')} />
                     <ErrorCampo id="err-numero" texto={errores.numero} />
                   </div>
                 </div>
@@ -246,12 +247,16 @@ const TiendaCheckout: React.FC = () => {
                 </div>
                 <dl className="mt-3 space-y-2 text-slate-700">
                   <div className="flex justify-between"><dt>Productos</dt><dd>{clp(subtotal)}</dd></div>
-                  <div className="flex justify-between"><dt>Envío</dt><dd>{region ? clp(region.envio) : <span className="text-slate-400">Elige tu región</span>}</dd></div>
+                  <div className="flex justify-between"><dt>Envío</dt><dd>{envioGratis || region?.envio === 0 ? <span className="font-extrabold" style={{ color: C.petroleo }}>GRATIS</span> : region ? clp(region.envio) : <span className="text-slate-400">Elige tu región</span>}</dd></div>
                   <div className="flex justify-between border-t border-slate-100 pt-3 text-xl font-extrabold text-slate-900"><dt>Total</dt><dd>{clp(total)}</dd></div>
                 </dl>
+                <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600">
+                  <span aria-hidden="true" className="material-icons-round text-base" style={{ color: C.petroleo }}>local_shipping</span>
+                  Llega en {PLAZO_ENTREGA}. Te enviamos el seguimiento por correo.
+                </p>
 
                 <label className="mt-5 flex items-start gap-3 text-sm text-slate-600">
-                  <input id="campo-terminos" type="checkbox" checked={acepta} onChange={e => { setAcepta(e.target.checked); setErrores(prev => ({ ...prev, terminos: undefined })); }}
+                  <input id="campo-terminos" type="checkbox" required checked={acepta} onChange={e => { setAcepta(e.target.checked); setErrores(prev => ({ ...prev, terminos: undefined })); }}
                     aria-describedby={errores.terminos ? 'err-terminos' : undefined} className="mt-1 h-4 w-4" style={{ accentColor: C.petroleo }} />
                   <span>Acepto los <Link to="/tienda/terminos" target="_blank" className="font-bold underline" style={{ color: C.petroleo }}>términos de compra, despacho y devoluciones</Link>. Los suplementos y productos de uso personal abiertos no tienen derecho a retracto.</span>
                 </label>
@@ -265,7 +270,7 @@ const TiendaCheckout: React.FC = () => {
                   {cargando ? 'Abriendo el link de pago…' : hayAgotados ? 'Quita los productos agotados' : previa ? `Comprar en modo prueba · ${clp(total)}` : `Pagar ${clp(total)}`}
                 </button>
                 {previa && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-center text-xs font-bold text-amber-800">Modo prueba: es un pago real con MercadoPago. El pedido quedará marcado como PRUEBA y no se informa a Meta.</p>}
-                <p className="mt-3 text-center text-xs text-slate-500">Pago seguro · Conexión cifrada</p>
+                <MediosDePago />
               </div>
             </aside>
           </form>

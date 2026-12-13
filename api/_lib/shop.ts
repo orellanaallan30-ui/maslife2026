@@ -11,7 +11,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
-  calcularPrecioVenta, normalizarProductoDropi, calcularCarrito, validarDestino, validarDestinoManual, armarDireccion, tarifaEnvio,
+  calcularPrecioVenta, normalizarProductoDropi, calcularCarrito, verificarComponentes, validarDestino, validarDestinoManual, armarDireccion, tarifaEnvio,
   puedePublicar, estadoTrasSincronizar, CATEGORIAS_TIENDA, SETTINGS_POR_DEFECTO,
   type ShopSettings, type ProductoTienda, type CategoriaTienda,
 } from './shopRules';
@@ -262,6 +262,21 @@ export function normalizarTelefono(raw: unknown): string | null {
  * Crea el pedido de la tienda y su cobro en MercadoPago. El cliente solo envía
  * sku + cantidad + datos de despacho: precios, flete y total salen de la BD.
  */
+/** Componentes de los packs del carrito y su stock actual. null = error de BD. */
+async function componentesDePacks(skus: string[]): Promise<{
+  items: Array<{ pack_sku: string; componente_sku: string; cantidad: number }>;
+  componentes: Array<{ sku: string; nombre: string; stock: number }>;
+} | null> {
+  const { data: items, error } = await supabase.from('shop_pack_items')
+    .select('pack_sku, componente_sku, cantidad').in('pack_sku', skus);
+  if (error) { console.error('[shop] packs del carrito:', error.message); return null; }
+  if (!items?.length) return { items: [], componentes: [] };
+  const todos = [...new Set([...items.map(i => i.componente_sku), ...skus])];
+  const { data: componentes, error: e2 } = await supabase.from('shop_products').select('sku, nombre, stock').in('sku', todos);
+  if (e2) { console.error('[shop] componentes de packs:', e2.message); return null; }
+  return { items, componentes: componentes || [] };
+}
+
 export async function crearPedidoTienda(input: any, opciones: { admin?: boolean } = {}): Promise<Result<{ init_point: string; orderId: string }>> {
   // Campo trampa: es invisible para personas; si viene con algo, es un bot.
   if (typeof input?.empresa === 'string' && input.empresa.trim() !== '') {
@@ -310,6 +325,12 @@ export async function crearPedidoTienda(input: any, opciones: { admin?: boolean 
   const catalogo = (productos || []).map((p: any) => (prueba && p.estado === 'borrador' ? { ...p, estado: 'publicado' } : p));
   const carrito = calcularCarrito(items, catalogo as any, s.umbralStock);
   if (carrito.ok === false) return { ok: false, code: 409, error: carrito.error };
+  const packs = await componentesDePacks(carrito.lineas.map(l => l.sku));
+  if (packs === null) return { ok: false, code: 500, error: 'No se pudo crear el pedido' };
+  if (packs.items.length) {
+    const v = verificarComponentes(carrito.lineas, packs.items, packs.componentes);
+    if (v.ok === false) return { ok: false, code: 409, error: v.error };
+  }
   if (carrito.subtotal + envio > MONTO_MAXIMO_PEDIDO) {
     return { ok: false, code: 409, error: 'El pedido supera el monto máximo online. Escríbenos y lo coordinamos.' };
   }

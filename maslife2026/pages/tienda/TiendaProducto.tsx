@@ -6,7 +6,7 @@ import {
   cargarProducto, catalogoEnCache, agregarAlCarrito, abrirCarrito, clp, CATEGORIAS, MAX_UNIDADES, enVistaPrevia,
   type ProductoTienda,
 } from '../../lib/tienda';
-import { LayoutTienda, Skeleton, C, SERIF, useTextoEnvio } from './LayoutTienda';
+import { LayoutTienda, Skeleton, C, SERIF, useTextoEnvio, PLAZO_ENTREGA } from './LayoutTienda';
 import { Frasco } from './Frasco';
 
 const TiendaProducto: React.FC = () => {
@@ -108,8 +108,10 @@ const TiendaProducto: React.FC = () => {
               )}
 
               <ul className="mt-6 space-y-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-700">
-                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>check_circle</span>{textoEnvio}. Te avisamos por correo cuando sale tu pedido.</li>
-                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>verified</span>Productos originales. Paga con tarjeta de crédito o débito.</li>
+                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>check_circle</span>{textoEnvio}. Llega en {PLAZO_ENTREGA}, con número de seguimiento.</li>
+                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>verified</span>Productos originales y sellados. Paga con crédito, débito o prepago.</li>
+                <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>assignment_return</span>
+                  <span>¿Llegó dañado o con falla? Te lo cambiamos o te devolvemos el dinero. <Link to="/tienda/terminos" className="font-bold underline" style={{ color: C.petroleo }}>Ver devoluciones</Link></span></li>
                 <li className="flex gap-3"><span className="material-icons-round text-base" style={{ color: C.teal }}>support_agent</span>¿Dudas sobre el uso? Te orientamos por WhatsApp antes de comprar.</li>
               </ul>
 

@@ -337,15 +337,21 @@ export const ConsentAcceptPage: React.FC<{ consentId: string }> = ({ consentId }
   const [error, setError] = useState('');
 
   useEffect(() => {
-    supabase.from('informed_consents')
-      .select('*')
-      .eq('id', consentId)
-      .maybeSingle()
+    // Solo se puede leer ESTE consentimiento (y mientras esté vigente), vía RPC.
+    supabase.rpc('get_consent_public', { p_id: consentId })
       .then(({ data, error }) => {
-        if (error || !data) setError('Consentimiento no encontrado o expirado.');
-        else if (new Date(data.expires_at) < new Date()) setError('Este enlace ha expirado.');
-        else if (data.status === 'ACCEPTED') { setDone(true); setConsent(data as unknown as InformedConsent); }
-        else setConsent(data as unknown as InformedConsent);
+        const d = data as Record<string, string> | null;
+        if (error || !d) { setError('Consentimiento no encontrado o expirado.'); setLoading(false); return; }
+        const c = {
+          id: d.id, patientId: d.patient_id, patientName: d.patient_name,
+          professionalId: d.professional_id, templateVersion: d.template_version,
+          sentAt: d.sent_at, expiresAt: d.expires_at, status: d.status,
+          acceptedAt: d.accepted_at, consentText: d.consent_text,
+          verificationCode: d.verification_code, checkboxChecked: d.status === 'ACCEPTED',
+        } as unknown as InformedConsent;
+        if (d.status === 'ACCEPTED') { setDone(true); setConsent(c); }
+        else if (new Date(d.expires_at) < new Date()) setError('Este enlace ha expirado.');
+        else setConsent(c);
         setLoading(false);
       });
   }, [consentId]);
@@ -360,16 +366,15 @@ export const ConsentAcceptPage: React.FC<{ consentId: string }> = ({ consentId }
         ip = (await r.json()).ip;
       } catch { /* silent */ }
 
-      const { error } = await supabase.from('informed_consents').update({
-        status: 'ACCEPTED',
-        accepted_at: new Date().toISOString(),
-        ip_address: ip,
-        device_info: navigator.userAgent.substring(0, 200),
-        patient_signature_b64: signatureBase64 || null,
-        checkbox_checked: true,
-      }).eq('id', consent.id);
+      const { data: ok, error } = await supabase.rpc('accept_consent_public', {
+        p_id: consent.id,
+        p_ip: ip,
+        p_device: navigator.userAgent.substring(0, 200),
+        p_signature: signatureBase64,
+      });
 
       if (error) throw error;
+      if (!ok) { setError('Este enlace ya no está vigente. Pide uno nuevo a tu profesional.'); return; }
 
       await supabase.from('audit_logs').insert({
         user_id: `patient:${consent.patientId}`,

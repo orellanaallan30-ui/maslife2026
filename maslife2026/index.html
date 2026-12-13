@@ -366,6 +366,15 @@
         }
     </style>
     <link rel="stylesheet" href="/index.css">
+    <script>
+      // Tienda: pide el catálogo en paralelo con el código de la app (las fotos aparecen antes).
+      if (location.pathname.indexOf('/tienda') === 0) {
+        var l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous';
+        l.href = '/api/book-appointment?shop=catalog';
+        document.head.appendChild(l);
+      }
+    </script>
 </head>
 
 <body class="bg-white text-black min-h-screen selection:bg-sage/30">

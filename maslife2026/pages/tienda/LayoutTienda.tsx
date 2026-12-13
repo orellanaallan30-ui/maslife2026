@@ -20,6 +20,24 @@ export const C = {
   mentaClara: 'color-mix(in srgb, var(--t-suave, #E6F2F1) 50%, white)',
   crema: '#F7F4EF', tinta: '#0F172A',
 };
+/** Plazo de entrega que se informa en ficha, carrito y checkout. */
+export const PLAZO_ENTREGA = '3 a 6 días hábiles';
+
+/** Medios de pago aceptados, junto al botón de pagar. */
+export const MediosDePago: React.FC<{ className?: string }> = ({ className = 'mt-3' }) => (
+  <div className={`${className} text-center`}>
+    <p className="flex items-center justify-center gap-1 text-xs text-slate-500">
+      <span aria-hidden="true" className="material-icons-round text-sm">lock</span>
+      Pago seguro y cifrado. No guardamos los datos de tu tarjeta.
+    </p>
+    <ul className="mt-2 flex flex-wrap justify-center gap-1.5" aria-label="Medios de pago">
+      {['Visa', 'Mastercard', 'American Express', 'Redcompra', 'Prepago'].map(m => (
+        <li key={m} className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600">{m}</li>
+      ))}
+    </ul>
+  </div>
+);
+
 export const SANS = { fontFamily: "var(--t-texto, 'Inter'), system-ui, sans-serif" };
 /** Fuente de títulos (Montserrat por defecto). Conserva el nombre SERIF por compatibilidad. */
 export const SERIF = { fontFamily: "var(--t-titulos, 'Montserrat'), Arial, sans-serif", fontWeight: 800, letterSpacing: '-0.01em' } as const;
@@ -209,7 +227,7 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
         {lineas.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-4">
             <div className="flex justify-between text-base"><span className="text-slate-600">Subtotal</span><span className="font-extrabold text-slate-900">{clp(subtotal)}</span></div>
-            <p className="mt-1 text-xs text-slate-500">{textoEnvio.startsWith('Envío gratis') ? `${textoEnvio}.` : 'El envío se calcula según tu región en el siguiente paso.'}</p>
+            <p className="mt-1 text-xs text-slate-500">{textoEnvio.startsWith('Envío gratis') ? `${textoEnvio}. Llega en ${PLAZO_ENTREGA}.` : 'El envío se calcula según tu región en el siguiente paso.'}</p>
             <button onClick={() => { cerrar(); navigate('/tienda/checkout'); }}
               className="mt-4 w-full rounded-full px-6 py-4 text-base font-extrabold text-white" style={{ background: C.petroleo }}>
               Ir a pagar

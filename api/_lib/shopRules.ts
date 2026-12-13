@@ -250,6 +250,30 @@ export function calcularCarrito(
   return { ok: true, lineas, subtotal };
 }
 
+/**
+ * Un pack descuenta sus componentes: suma lo que piden los packs y los productos
+ * sueltos del mismo carrito y lo compara con el stock real de cada componente.
+ */
+export function verificarComponentes(
+  lineas: Array<{ sku: string; cantidad: number }>,
+  packItems: Array<{ pack_sku: string; componente_sku: string; cantidad: number }>,
+  componentes: Array<{ sku: string; nombre: string; stock: number }>,
+): { ok: true } | { ok: false; error: string } {
+  const demanda = new Map<string, number>();
+  const sumar = (sku: string, n: number) => demanda.set(sku, (demanda.get(sku) || 0) + n);
+  const esPack = new Set(packItems.map(k => k.pack_sku));
+  for (const l of lineas) {
+    if (esPack.has(l.sku)) for (const k of packItems.filter(x => x.pack_sku === l.sku)) sumar(k.componente_sku, l.cantidad * k.cantidad);
+    else sumar(l.sku, l.cantidad);
+  }
+  const porSku = new Map(componentes.map(c => [c.sku, c]));
+  for (const [sku, n] of demanda) {
+    const c = porSku.get(sku);
+    if (c && n > c.stock) return { ok: false, error: `Sin stock suficiente de ${c.nombre}` };
+  }
+  return { ok: true };
+}
+
 // ── Cola de pedidos a Dropi ───────────────────────────────────────────────
 
 export const MAX_INTENTOS = 6;

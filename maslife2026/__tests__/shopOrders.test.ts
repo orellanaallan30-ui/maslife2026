@@ -318,3 +318,19 @@ describe('después del pago', () => {
     expect(JSON.parse(llamadas[0].init.body)).toMatchObject({ action: 'shop-aviso', tipo: 'enviado' });
   });
 });
+
+import { verificarComponentes } from '../../api/_lib/shopRules';
+describe('packs: stock de componentes', () => {
+  const items = [{ pack_sku: 'PACK', componente_sku: 'A', cantidad: 1 }, { pack_sku: 'PACK', componente_sku: 'B', cantidad: 1 }];
+  const comps = [{ sku: 'A', nombre: 'Vitamina C', stock: 1 }, { sku: 'B', nombre: 'Orégano', stock: 3 }];
+  it('acepta un pack con componentes disponibles', () => {
+    expect(verificarComponentes([{ sku: 'PACK', cantidad: 1 }], items, comps)).toEqual({ ok: true });
+  });
+  it('suma pack + producto suelto del mismo componente', () => {
+    expect(verificarComponentes([{ sku: 'PACK', cantidad: 1 }, { sku: 'A', cantidad: 1 }], items, comps))
+      .toEqual({ ok: false, error: 'Sin stock suficiente de Vitamina C' });
+  });
+  it('dos packs piden el doble de cada componente', () => {
+    expect(verificarComponentes([{ sku: 'PACK', cantidad: 2 }], items, comps).ok).toBe(false);
+  });
+});
