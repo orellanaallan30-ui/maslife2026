@@ -132,6 +132,22 @@ export function depurarCarrito(c: Pick<Catalogo, 'productos'>): ItemCarrito[] {
   return limpios;
 }
 
+/** SKUs del carrito que el catálogo vigente marca como agotados. */
+export function skusAgotados(c: Pick<Catalogo, 'productos'> | null, items: ItemCarrito[]): Set<string> {
+  const agotados = new Set((c?.productos || []).filter(p => p.agotado).map(p => p.sku));
+  return new Set(items.filter(i => agotados.has(i.sku)).map(i => i.sku));
+}
+
+/** Saca del carrito los productos agotados (el cliente lo pide con "Quitar agotados"). */
+export function quitarAgotados(c: Pick<Catalogo, 'productos'>): ItemCarrito[] {
+  const items = leerCarrito();
+  const fuera = skusAgotados(c, items);
+  if (!fuera.size) return items;
+  const limpios = items.filter(i => !fuera.has(i.sku));
+  guardarCarrito(limpios);
+  return limpios;
+}
+
 export const vaciarCarrito = (): ItemCarrito[] => { guardarCarrito([]); return []; };
 
 /** Abre el carrito lateral desde cualquier parte de la tienda. */

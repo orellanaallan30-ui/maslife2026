@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useContenidoTienda, useEscucharEditor } from './useContenido';
 import {
-  leerCarrito, cambiarCantidad, vaciarCarrito, cargarCatalogo, depurarCarrito, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
+  leerCarrito, cambiarCantidad, vaciarCarrito, cargarCatalogo, depurarCarrito, quitarAgotados, catalogoEnCache, clp, MAX_UNIDADES, enVistaPrevia, salirDeVistaPrevia,
   CATEGORIAS, type Catalogo, type ItemCarrito,
 } from '../../lib/tienda';
 
@@ -178,7 +178,9 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
 
   const porSku = new Map((catalogo?.productos || []).map(p => [p.sku, p]));
   const lineas = items.map(i => ({ ...i, p: porSku.get(i.sku) })).filter(l => l.p);
-  const subtotal = lineas.reduce((a, l) => a + l.p!.precio * l.cantidad, 0);
+  const agotados = lineas.filter(l => l.p!.agotado);
+  // El subtotal solo cuenta lo que se puede comprar; con agotados en el carrito no se avanza al pago.
+  const subtotal = lineas.reduce((a, l) => a + (l.p!.agotado ? 0 : l.p!.precio * l.cantidad), 0);
 
   return (
     // Cerrado queda invisible (no solo fuera de pantalla): sin sombra en el borde y fuera del orden de tabulación.
@@ -203,34 +205,47 @@ const CarritoLateral: React.FC<{ abierto: boolean; cerrar: () => void }> = ({ ab
               <p className="mt-2 text-slate-500">Tu carrito está vacío.</p>
             </div>
           )}
-          {lineas.map(l => (
+          {lineas.map(l => {
+            const agotado = l.p!.agotado;
+            return (
             <div key={l.sku} className="flex gap-3 border-b border-slate-100 py-4 last:border-0">
-              <div className="h-20 w-20 flex-none overflow-hidden rounded-xl bg-slate-100">
+              <div className={`h-20 w-20 flex-none overflow-hidden rounded-xl bg-slate-100 ${agotado ? 'opacity-50 grayscale' : ''}`}>
                 {l.p!.imagenes[0] && <img src={l.p!.imagenes[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-slate-900">{l.p!.nombre}</p>
-                <p className="text-sm text-slate-500">{clp(l.p!.precio)}</p>
+                <p className={`text-sm font-bold ${agotado ? 'text-slate-500' : 'text-slate-900'}`}>{l.p!.nombre}</p>
+                {agotado
+                  ? <p className="mt-1 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-xs font-extrabold text-red-700">Agotado</p>
+                  : <p className="text-sm text-slate-500">{clp(l.p!.precio)}</p>}
                 <div className="mt-2 flex items-center gap-2">
-                  <div className="flex items-center rounded-full border border-slate-200">
-                    <button aria-label="Quitar uno" onClick={() => setItems(cambiarCantidad(l.sku, l.cantidad - 1))} className="h-8 w-8 text-lg font-bold text-slate-600">−</button>
-                    <span className="w-6 text-center text-sm font-bold" aria-live="polite">{l.cantidad}</span>
-                    <button aria-label="Agregar uno" disabled={l.cantidad >= MAX_UNIDADES} onClick={() => setItems(cambiarCantidad(l.sku, l.cantidad + 1))} className="h-8 w-8 text-lg font-bold text-slate-600 disabled:opacity-30">+</button>
-                  </div>
-                  <button onClick={() => setItems(cambiarCantidad(l.sku, 0))} className="text-xs font-bold text-slate-400 underline">Quitar</button>
+                  {!agotado && (
+                    <div className="flex items-center rounded-full border border-slate-200">
+                      <button aria-label="Quitar uno" onClick={() => setItems(cambiarCantidad(l.sku, l.cantidad - 1))} className="h-8 w-8 text-lg font-bold text-slate-600">−</button>
+                      <span className="w-6 text-center text-sm font-bold" aria-live="polite">{l.cantidad}</span>
+                      <button aria-label="Agregar uno" disabled={l.cantidad >= MAX_UNIDADES} onClick={() => setItems(cambiarCantidad(l.sku, l.cantidad + 1))} className="h-8 w-8 text-lg font-bold text-slate-600 disabled:opacity-30">+</button>
+                    </div>
+                  )}
+                  <button onClick={() => setItems(cambiarCantidad(l.sku, 0))} className={`text-xs font-bold underline ${agotado ? 'text-red-700' : 'text-slate-400'}`}>Quitar</button>
                 </div>
               </div>
-              <p className="text-sm font-extrabold text-slate-900">{clp(l.p!.precio * l.cantidad)}</p>
+              <p className={`text-sm font-extrabold ${agotado ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{clp(l.p!.precio * l.cantidad)}</p>
             </div>
-          ))}
+            );
+          })}
         </div>
         {lineas.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-4">
             <div className="flex justify-between text-base"><span className="text-slate-600">Subtotal</span><span className="font-extrabold text-slate-900">{clp(subtotal)}</span></div>
             <p className="mt-1 text-xs text-slate-500">{textoEnvio.startsWith('Envío gratis') ? `${textoEnvio}. Llega en ${PLAZO_ENTREGA}.` : 'El envío se calcula según tu región en el siguiente paso.'}</p>
-            <button onClick={() => { cerrar(); navigate('/tienda/checkout'); }}
-              className="mt-4 w-full rounded-full px-6 py-4 text-base font-extrabold text-white" style={{ background: C.petroleo }}>
-              Ir a pagar
+            {agotados.length > 0 && (
+              <div className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">
+                {agotados.length === 1 ? 'Un producto de tu carrito se agotó.' : `${agotados.length} productos de tu carrito se agotaron.`} Quítalos para poder pagar.
+                <button onClick={() => catalogo && setItems(quitarAgotados(catalogo))} className="mt-2 block font-extrabold underline">Quitar agotados</button>
+              </div>
+            )}
+            <button onClick={() => { cerrar(); navigate('/tienda/checkout'); }} disabled={agotados.length > 0}
+              className="mt-4 w-full rounded-full px-6 py-4 text-base font-extrabold text-white disabled:opacity-50" style={{ background: C.petroleo }}>
+              {agotados.length > 0 ? 'Quita los agotados para pagar' : 'Ir a pagar'}
             </button>
             <div className="mt-2 flex items-center justify-between">
               <button onClick={cerrar} className="py-2 text-sm font-bold text-slate-500">Seguir comprando</button>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePageMeta } from '../../lib/seo';
 import { getMetaIds, getUtms, trackShopCheckout } from '../../analytics';
 import {
-  cargarCatalogo, catalogoEnCache, leerCarrito, cambiarCantidad, clp, MAX_UNIDADES, nuevaClaveCheckout, enVistaPrevia, tokenAdminPestana,
+  cargarCatalogo, catalogoEnCache, leerCarrito, cambiarCantidad, quitarAgotados, clp, MAX_UNIDADES, nuevaClaveCheckout, enVistaPrevia, tokenAdminPestana,
   type Catalogo, type ItemCarrito,
 } from '../../lib/tienda';
 import { LayoutTienda, Skeleton, C, PLAZO_ENTREGA, MediosDePago } from './LayoutTienda';
@@ -73,9 +73,11 @@ const TiendaCheckout: React.FC = () => {
   const lineas = items.map(i => ({ ...i, p: porSku.get(i.sku) })).filter(l => l.p);
   const region = catalogo?.regiones.find(r => r.codigo === f.region);
   // Montos solo de referencia: el servidor recalcula todo al crear el pedido.
-  const subtotal = lineas.reduce((a, l) => a + l.p!.precio * l.cantidad, 0);
+  // Solo cuenta lo comprable; con agotados en el carrito el pago queda bloqueado.
+  const subtotal = lineas.reduce((a, l) => a + (l.p!.agotado ? 0 : l.p!.precio * l.cantidad), 0);
   const total = subtotal + (region?.envio ?? 0);
-  const hayAgotados = lineas.some(l => l.p!.agotado);
+  const agotados = lineas.filter(l => l.p!.agotado);
+  const hayAgotados = agotados.length > 0;
   const sinDespacho = !!catalogo && catalogo.regiones.length === 0;
   const envioGratis = !!catalogo && catalogo.regiones.length > 0 && catalogo.regiones.every(r => Number(r.envio) === 0);
   const previa = !!catalogo?.preview; // vista previa de Rodrigo: compra en modo prueba (pago real, tienda cerrada)
@@ -88,7 +90,7 @@ const TiendaCheckout: React.FC = () => {
 
   const pagar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (cargando) return;
+    if (cargando || hayAgotados) return;
     setError('');
     const errs = validar(f, acepta, comunaManual);
     setErrores(errs);
@@ -112,6 +114,8 @@ const TiendaCheckout: React.FC = () => {
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.init_point) { window.location.href = j.init_point; return; }
       setError(j.error || 'No pudimos iniciar el pago. Intenta de nuevo.');
+      // Si algo se agotó mientras tanto, se refresca el catálogo para marcarlo en el resumen.
+      if (r.status === 409 || /disponible|stock/i.test(String(j.error || ''))) cargarCatalogo(true).then(setCatalogo).catch(() => { /* queda el aviso del servidor */ });
     } catch (err) {
       console.error('[tienda-checkout] error de red', err);
       setError('No pudimos conectar. Revisa tu internet e intenta de nuevo.');
@@ -230,18 +234,24 @@ const TiendaCheckout: React.FC = () => {
                 <div className="mt-3">
                   {lineas.map(l => (
                     <div key={l.sku} className="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0">
-                      <div className="relative h-14 w-14 flex-none overflow-hidden rounded-xl bg-slate-100">
+                      <div className={`relative h-14 w-14 flex-none overflow-hidden rounded-xl bg-slate-100 ${l.p!.agotado ? 'opacity-50 grayscale' : ''}`}>
                         {l.p!.imagenes[0] && <img src={l.p!.imagenes[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-slate-900">{l.p!.nombre}</p>
-                        <p className="text-xs text-slate-500">{clp(l.p!.precio)} c/u{l.p!.agotado ? ' · Agotado' : ''}</p>
+                        {l.p!.agotado
+                          ? <p className="mt-0.5 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-xs font-extrabold text-red-700">Agotado</p>
+                          : <p className="text-xs text-slate-500">{clp(l.p!.precio)} c/u</p>}
                       </div>
+                      {l.p!.agotado ? (
+                        <button type="button" onClick={() => setItems(cambiarCantidad(l.sku, 0))} className="text-xs font-bold text-red-700 underline">Quitar</button>
+                      ) : (
                       <select aria-label={`Cantidad de ${l.p!.nombre}`} value={l.cantidad}
                         onChange={e => setItems(cambiarCantidad(l.sku, Number(e.target.value)))}
                         className="rounded-lg border-2 border-slate-200 px-2 py-1 text-sm">
                         {Array.from({ length: MAX_UNIDADES + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'Quitar' : n}</option>)}
                       </select>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -262,6 +272,12 @@ const TiendaCheckout: React.FC = () => {
                 </label>
                 <ErrorCampo id="err-terminos" texto={errores.terminos} />
                 {error && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
+                {hayAgotados && (
+                  <div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">
+                    {agotados.length === 1 ? 'Un producto de tu carrito se agotó.' : `${agotados.length} productos de tu carrito se agotaron.`} Quítalos para poder pagar.
+                    <button type="button" onClick={() => catalogo && setItems(quitarAgotados(catalogo))} className="mt-2 block font-extrabold underline">Quitar agotados</button>
+                  </div>
+                )}
 
                 <button type="submit" disabled={cargando || hayAgotados || sinDespacho}
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-base font-extrabold text-white transition-opacity hover:opacity-90 disabled:opacity-60"

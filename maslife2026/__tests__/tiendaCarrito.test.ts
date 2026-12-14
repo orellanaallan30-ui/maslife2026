@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { guardarCarrito, leerCarrito, depurarCarrito, vaciarCarrito, CARRITO_VIGENCIA_MS, CONTENIDO_POR_DEFECTO } from '../lib/tienda';
+import { guardarCarrito, leerCarrito, depurarCarrito, skusAgotados, quitarAgotados, vaciarCarrito, CARRITO_VIGENCIA_MS, CONTENIDO_POR_DEFECTO } from '../lib/tienda';
 
 describe('carrito de la tienda', () => {
   beforeEach(() => { try { localStorage.clear(); } catch { /* */ } guardarCarrito([]); });
@@ -14,6 +14,15 @@ describe('carrito de la tienda', () => {
   it('no toca el carrito si todo sigue disponible', () => {
     guardarCarrito([{ sku: 'ML-001', cantidad: 1 }]);
     expect(depurarCarrito({ productos: [{ sku: 'ML-001' }, { sku: 'ML-002' }] as any })).toEqual([{ sku: 'ML-001', cantidad: 1 }]);
+  });
+
+  it('detecta y quita los productos agotados, dejando el resto', () => {
+    const cat = { productos: [{ sku: 'ML-001', agotado: false }, { sku: 'PACK-1', agotado: true }] as any };
+    guardarCarrito([{ sku: 'ML-001', cantidad: 1 }, { sku: 'PACK-1', cantidad: 2 }]);
+    expect([...skusAgotados(cat, leerCarrito())]).toEqual(['PACK-1']);
+    expect(quitarAgotados(cat)).toEqual([{ sku: 'ML-001', cantidad: 1 }]);
+    expect(leerCarrito()).toEqual([{ sku: 'ML-001', cantidad: 1 }]);
+    expect(skusAgotados(cat, leerCarrito()).size).toBe(0);
   });
 
   it('vacía un carrito que lleva más de 3 días sin tocarse', () => {
