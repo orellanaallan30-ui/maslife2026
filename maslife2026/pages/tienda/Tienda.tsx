@@ -24,7 +24,7 @@ const BENEFICIOS = [
 
 // Respuestas basadas en los términos de la tienda (/tienda/terminos).
 const PREGUNTAS = [
-  { p: '¿Cuánto demora el despacho?', r: 'Normalmente llega en 3 a 6 días hábiles, según tu comuna. Cuando tu pedido sale, te enviamos por correo el número de seguimiento para que veas cuándo llega.' },
+  { p: '¿Cuánto demora el despacho?', r: 'Normalmente llega en 2 a 3 días hábiles, según tu comuna. Cuando tu pedido sale, te enviamos por correo el número de seguimiento para que veas cuándo llega.' },
   { p: '¿Qué pasa si un producto se agota después de pagar?', r: 'Te contactamos para ofrecerte una alternativa o la devolución total de tu dinero.' },
   { p: '¿Necesito receta?', r: 'No. En esta tienda no vendemos medicamentos: solo suplementos y productos de salud y bienestar de venta libre.' },
   { p: '¿Puedo cambiar o devolver un producto?', r: 'Tienes 10 días desde que lo recibes para retractarte, con el producto sin uso y sellado. Los suplementos y productos de uso personal abiertos no tienen retracto por higiene. Si viene con falla, aplica la garantía legal.' },

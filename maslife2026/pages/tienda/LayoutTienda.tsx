@@ -21,7 +21,7 @@ export const C = {
   crema: '#F7F4EF', tinta: '#0F172A',
 };
 /** Plazo de entrega que se informa en ficha, carrito y checkout. */
-export const PLAZO_ENTREGA = '3 a 6 días hábiles';
+export const PLAZO_ENTREGA = '2 a 3 días hábiles';
 
 /** Medios de pago aceptados, junto al botón de pagar. */
 export const MediosDePago: React.FC<{ className?: string }> = ({ className = 'mt-3' }) => (
