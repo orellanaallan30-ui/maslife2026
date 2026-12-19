@@ -38,7 +38,7 @@ const TiendaTerminos: React.FC = () => {
 
         <Seccion titulo="3. Despacho">
           <p>Despachamos a domicilio a las regiones que aparecen en el checkout, mediante empresas de transporte (por ejemplo Blue Express o Starken). Cuando el pedido sale, te enviamos por correo el número de seguimiento.</p>
-          <p>El plazo habitual de entrega es de 3 a 6 días hábiles desde la confirmación del pago, y puede variar según la comuna de destino y la empresa de transporte. Si un producto se agota después de tu pago, te contactamos para ofrecerte una alternativa o la devolución total del dinero.</p>
+          <p>El plazo habitual de entrega es de 2 a 3 días hábiles desde la confirmación del pago, y puede variar según la comuna de destino y la empresa de transporte. Si un producto se agota después de tu pago, te contactamos para ofrecerte una alternativa o la devolución total del dinero.</p>
         </Seccion>
 
         <Seccion titulo="4. Derecho a retracto">
